@@ -1,4 +1,5 @@
 #include "simulation_save.hpp"
+#include "input_limits.hpp"
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <cmath>
@@ -30,6 +31,13 @@ struct Snapshot {
     int quarters;
 };
 
+double bodyNumber(const json& body, const char* key, std::size_t field) {
+    const double value = number(body, key);
+    if (!InputLimits::valid(field, value))
+        throw std::runtime_error(std::string("Invalid body field '") + key + "': " + InputLimits::error(field));
+    return value;
+}
+
 Snapshot decode(const json& root) {
     if (!root.at("version").is_number_integer() || root.at("version") != 1)
         throw std::runtime_error("Unsupported save version.");
@@ -56,9 +64,9 @@ Snapshot decode(const json& root) {
         if (!body.at("name").is_string() || body.at("name").get_ref<const std::string&>().size() > 1024 ||
             !body.at("black_hole").is_boolean())
             throw std::runtime_error("Invalid body name or black hole flag.");
-        snapshot.bodies.emplace_back(number(body, "x"), number(body, "y"),
-            number(body, "vx"), number(body, "vy"), number(body, "radius", true),
-            number(body, "mass", true), BodyColor(color[0].get<int>(), color[1].get<int>(), color[2].get<int>()),
+        snapshot.bodies.emplace_back(bodyNumber(body, "x", 0), bodyNumber(body, "y", 1),
+            bodyNumber(body, "vx", 2), bodyNumber(body, "vy", 3), bodyNumber(body, "radius", 4),
+            bodyNumber(body, "mass", 5), BodyColor(color[0].get<int>(), color[1].get<int>(), color[2].get<int>()),
             body.at("black_hole").get<bool>(), body.at("name").get<std::string>());
     }
     return snapshot;

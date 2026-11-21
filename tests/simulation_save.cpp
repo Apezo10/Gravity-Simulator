@@ -1,4 +1,8 @@
 #include "simulation_save.hpp"
+#include "input_limits.hpp"
+#include <array>
+#include <iomanip>
+#include <sstream>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -100,6 +104,53 @@ int main() {
         require(!loadSimulation(loaded, directory / "missing.json", error), "Missing file accepted");
         require(!saveSimulation(loaded, directory / "missing" / "scene.json", error),
             "Unwritable destination reported success");
+
+        // Exercise every snapshot field at and immediately outside its bounds.
+        const std::array<const char*, 6> keys = {"x", "y", "vx", "vy", "radius", "mass"};
+        const std::array<double, 6> lower = {-InputLimits::maxPosition, -InputLimits::maxPosition,
+            -InputLimits::maxVelocity, -InputLimits::maxVelocity, InputLimits::minRadius, InputLimits::minMass};
+        const std::array<double, 6> upper = {InputLimits::maxPosition, InputLimits::maxPosition,
+            InputLimits::maxVelocity, InputLimits::maxVelocity, InputLimits::maxRadius, InputLimits::maxMass};
+        const auto makeBody = [](const std::array<double, 6>& values) {
+            return Planet(values[0], values[1], values[2], values[3], values[4], values[5]);
+        };
+        const auto replaceField = [&](const char* key, double value) {
+            auto contents = valid;
+            const auto marker = std::string("\"") + key + "\": ";
+            const auto start = contents.find(marker);
+            require(start != std::string::npos, "Missing numeric fixture field");
+            const auto valueStart = start + marker.size();
+            const auto end = contents.find_first_of(",\r\n}", valueStart);
+            std::ostringstream formatted;
+            formatted << std::setprecision(std::numeric_limits<double>::max_digits10) << value;
+            contents.replace(valueStart, end - valueStart, formatted.str());
+            return contents;
+        };
+        for (std::size_t field = 0; field < keys.size(); ++field) {
+            for (const double outside : {
+                std::nextafter(lower[field], -std::numeric_limits<double>::infinity()),
+                std::nextafter(upper[field], std::numeric_limits<double>::infinity()),
+                1e308, -1e308}) {
+                assertRejected(replaceField(keys[field], outside));
+                auto values = std::array<double, 6>{0, 0, 0, 0, 1, 1};
+                values[field] = outside;
+                source.system.setBodies({makeBody(values)});
+                require(!saveSimulation(source, path, error), "Out-of-range scene was saved");
+                std::ifstream preserved(path, std::ios::binary);
+                require(std::string((std::istreambuf_iterator<char>(preserved)), {}) == valid,
+                    "Rejected save changed the previous snapshot");
+            }
+        }
+        for (const auto& boundary : {lower, upper}) {
+            source.system.setBodies({makeBody(boundary)});
+            require(saveSimulation(source, path, error) && loadSimulation(loaded, path, error),
+                "Inclusive snapshot limits did not round trip");
+            const auto& body = loaded.system.getBodies().front();
+            require(body.getX() == boundary[0] && body.getY() == boundary[1] &&
+                body.getXVelocity() == boundary[2] && body.getYVelocity() == boundary[3] &&
+                body.getRadius() == boundary[4] && body.getMass() == boundary[5],
+                "Snapshot boundary values changed");
+        }
         SimulationSession blank(empty);
         require(saveSimulation(blank, path, error) && loadSimulation(loaded, path, error) &&
             loaded.system.getBodies().empty() && loaded.trails.empty(), "Empty scene did not round trip");

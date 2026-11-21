@@ -2,7 +2,7 @@
 #include <cmath>
 #include <cstddef>
 
-// Supported setup ranges in SI units. Leave ample arithmetic headroom for
+// Supported setup and snapshot ranges in SI units. Leave ample arithmetic headroom for
 // gravitational acceleration, integration, merging and energy diagnostics.
 namespace InputLimits {
     inline constexpr double maxPosition = 1e20;

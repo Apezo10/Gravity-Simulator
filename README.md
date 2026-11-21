@@ -23,6 +23,12 @@ zero, using the loaded bodies. The versioned JSON format supports up to 10000
 bodies and 16 MiB per file. Copy or rename snapshots to keep multiple experiments;
 restore a snapshot to `simulation.json` before pressing F9.
 
+Snapshots use the same body limits as custom setup: position within +/-1e20 m,
+velocity within +/-1e8 m/s, radius from 1e-3 to 1e15 m, and mass from 1e-12 to
+1e40 kg. Out-of-range snapshots are rejected without changing the scene. Saving
+a scene that has evolved beyond these limits fails without replacing the previous
+save.
+
 ## Checks
 
 ```powershell
