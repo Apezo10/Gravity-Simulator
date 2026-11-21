@@ -7,6 +7,11 @@ On Windows, run `./run.ps1` to build and launch the Release version. The CMake
 presets use MinGW at `C:/msys64/ucrt64/bin/g++.exe` and the bundled Ninja.
 CMake downloads SFML and nlohmann/json on the first configure.
 
+Trajectory previews run on a background worker while paused or aiming. Changing
+the launch replaces the pending forecast; resuming cancels it. Paths appear as
+samples become available, and obsolete results are discarded. Live simulation
+physics still runs on the main thread.
+
 ## Saving experiments
 
 - **F5** saves the current bodies to `simulation.json` in the working directory,

@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 project(VectorsPractice LANGUAGES CXX)
+find_package(Threads REQUIRED)
 
 include(FetchContent)
 
@@ -33,11 +34,15 @@ add_library(simulation_setup STATIC Simulation/setup.cpp)
 target_link_libraries(simulation_setup PUBLIC simulation)
 
 add_executable(vectors main.cpp Rendering/renderer.cpp Rendering/setup_menu.cpp)
-target_link_libraries(vectors PRIVATE simulation_setup simulation_save SFML::Graphics)
+target_link_libraries(vectors PRIVATE simulation_setup simulation_save SFML::Graphics Threads::Threads)
 target_compile_definitions(vectors PRIVATE SIM_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/Rendering/tuffy.ttf")
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(async_trajectory_preview_tests tests/async_trajectory_preview.cpp)
+    target_link_libraries(async_trajectory_preview_tests PRIVATE simulation Threads::Threads)
+    add_test(NAME async_trajectory_preview COMMAND async_trajectory_preview_tests)
+    set_tests_properties(async_trajectory_preview PROPERTIES TIMEOUT 15)
     add_executable(simulation_save_tests tests/simulation_save.cpp)
     target_link_libraries(simulation_save_tests PRIVATE simulation_save)
     add_test(NAME simulation_save COMMAND simulation_save_tests)

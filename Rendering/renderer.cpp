@@ -1,6 +1,6 @@
 #include "renderer.hpp"
 #include "grid.hpp"
-#include "trajectory_preview.hpp"
+#include "async_trajectory_preview.hpp"
 #include "performance_stats.hpp"
 #include "body_markers.hpp"
 #include <algorithm>
@@ -38,7 +38,7 @@ namespace {
         }
 
         void draw(sf::RenderWindow& window, const SimulationSession& session,
-            const PerformanceStats& performance) {
+            const PerformanceStats& performance, const string& previewError) {
             char row[320];
             snprintf(row, sizeof(row), "%s | %.2gx | Day %.2f | %zu bodies\n",
                 session.launch ? "Aiming" : (session.paused ? "Paused" : "Running"), session.speed(),
@@ -55,6 +55,7 @@ namespace {
             contents += row;
 
             if (!session.fileStatus.empty()) contents += session.fileStatus + "\n";
+            if (!previewError.empty()) contents += "Forecast failed: " + previewError + "\n";
 
             if (session.showAccuracy) {
                 if (!accuracyVisible || accuracyRefresh.getElapsedTime().asMilliseconds() >= 500) {
@@ -141,7 +142,7 @@ struct Renderer::Impl {
     StatusDisplay statusDisplay;
     PerformanceStats performance;
     BodyMarkers markers;
-    TrajectoryPreview preview;
+    AsyncTrajectoryPreview preview;
     vector<Planet> previewBodies;
     vector<vector<PredictedPoint>> retainedPreviewPaths;
     bool previewReady = false;
@@ -273,6 +274,7 @@ struct Renderer::Impl {
     void drawPreview(sf::RenderWindow& window, const SimulationSession& session,
         const Camera& camera) {
         if (!session.paused && !session.launch) {
+            if (previewReady) preview.cancel();
             previewReady = false;
             retainedPreviewPaths.clear();
             return;
@@ -455,7 +457,7 @@ struct Renderer::Impl {
         drawBodies(window, bodies, camera);
         drawSelection(window, session, camera);
         drawLaunch(window, session, camera);
-        statusDisplay.draw(window, session, performance);
+        statusDisplay.draw(window, session, performance, preview.error());
         // Include markers and HUD (including accuracy calculations), which
         // are absent from the component timers. Presentation and frame-cap
         // waiting happen in main, outside this render-submission measurement.
