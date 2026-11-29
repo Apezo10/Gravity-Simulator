@@ -58,6 +58,19 @@ save.
 
 ## Checks
 
+GitHub Actions builds the application and runs all tests from a fresh checkout
+on every push and pull request. CI uses Ubuntu, system graphics dependencies,
+and a virtual display with software OpenGL for rendering tests. It does not
+reuse local CMake caches or generated dependency trees.
+
+Build outputs belong in `build/`, `build-*`, or `cmake-build-*` directories,
+which are ignored by Git. Personal preset overrides belong in the ignored
+`CMakeUserPresets.json`. The bundled Ninja in `.tools/` remains a tracked build
+tool required by the Windows presets.
+
+Historical standalone benchmark and collision probes are kept in `experiments/`;
+they are not part of the automated test suite.
+
 ```powershell
 cmake --preset release
 cmake --build --preset release

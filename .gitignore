@@ -1,3 +1,9 @@
-build/
+# Out-of-source CMake builds, including older local directory names.
+/build/
+/build-*/
+/cmake-build-*/
+CMakeUserPresets.json
+
+# Experiments saved by the application.
 simulation.json
 simulation.json.tmp
