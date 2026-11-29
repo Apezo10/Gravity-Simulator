@@ -248,8 +248,8 @@ vector<pair<size_t, size_t>> PlanetSystem::update(double dt,
 
     // Dyadic subdivisions sum to the original interval, keeping the external
     // simulation clock and trail sampling unchanged. Bound pathological work
-    // to 4096 substeps per update, including inside trajectory forecasts.
-    constexpr int maxSubsteps = 4096;
+    // to 4096 (or 16384 in fine mode) substeps, including in forecasts.
+    const int maxSubsteps = fineSteps ? 16384 : 4096;
     const double minimumStep = dt / maxSubsteps;
     double remaining = dt;
     while (remaining > 0) {
@@ -261,6 +261,9 @@ vector<pair<size_t, size_t>> PlanetSystem::update(double dt,
             step *= 0.5;
         }
         step = min(step, remaining);
+        // Reaching the work cap is only a warning if the chosen step actually
+        // exceeds the encounter criterion. Preserve it across subsequent steps.
+        if (step > limit) accuracyLimited = true;
         updateStep(step, merges, cancellation);
         remaining -= step;
     }

@@ -38,12 +38,22 @@ namespace {
         }
 
         void draw(sf::RenderWindow& window, const SimulationSession& session,
-            const PerformanceStats& performance, const string& previewError) {
+            const PerformanceStats& performance, const string& previewError, bool previewLimited) {
             char row[320];
             snprintf(row, sizeof(row), "%s | %.2gx | Day %.2f | %zu bodies\n",
                 session.launch ? "Aiming" : (session.paused ? "Paused" : "Running"), session.speed(),
                 session.elapsedSeconds / 86400.0, session.system.getBodies().size());
             contents = row;
+            if (session.system.accuracyLimitReached()) {
+                contents += "WARNING: Accuracy limit reached; results may be unreliable.\n";
+                contents += session.system.usesFineSteps()
+                    ? "Fine steps also have a limit. Reset/load a less extreme scene.\n"
+                    : "Press P for fine steps, then R to restart or F9 to reload.\n";
+            }
+            if (previewLimited) contents += "WARNING: Forecast accuracy limit reached.\n";
+            contents += session.system.usesFineSteps()
+                ? "P: integration = Fine (up to 16384 substeps)\n"
+                : "P: integration = Standard (up to 4096 substeps)\n";
             contents += "Space: pause | Up/Down: speed | R: reset\n"
             "Shift-click: select | F: follow | Esc: deselect\n"
             "Left-drag: launch asteroid | Right-drag: pan | Wheel: zoom\n"
@@ -457,7 +467,7 @@ struct Renderer::Impl {
         drawBodies(window, bodies, camera);
         drawSelection(window, session, camera);
         drawLaunch(window, session, camera);
-        statusDisplay.draw(window, session, performance, preview.error());
+        statusDisplay.draw(window, session, performance, preview.error(), preview.accuracyLimitReached());
         // Include markers and HUD (including accuracy calculations), which
         // are absent from the component timers. Presentation and frame-cap
         // waiting happen in main, outside this render-submission measurement.

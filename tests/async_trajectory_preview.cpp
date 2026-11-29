@@ -49,6 +49,21 @@ int main() {
             Planet(-10, 0, 100, 0, 1, 1), Planet(0, 1e12, 0, 0, 1, 1)});
         compare(chain);
 
+        PlanetSystem demanding;
+        demanding.setBodies({Planet(0, 0, 0, 0, 0.001, 1), Planet(4, 0, 1, 0, 0.001, 1)});
+        AsyncTrajectoryPreview diagnostics;
+        diagnostics.begin(demanding);
+        finish(diagnostics);
+        require(diagnostics.accuracyLimitReached() && !demanding.accuracyLimitReached(),
+            "Forecast warning was lost or contaminated live diagnostics");
+        demanding.setFineSteps(true);
+        diagnostics.begin(demanding);
+        require(!diagnostics.accuracyLimitReached(), "Replacement retained obsolete warning");
+        finish(diagnostics);
+        require(!diagnostics.accuracyLimitReached(), "Forecast ignored fine integration setting");
+        diagnostics.cancel();
+        require(!diagnostics.accuracyLimitReached(), "Cancelled forecast retained warning");
+
         // Cancellation must be observed inside a pair scan, not only between
         // complete physics updates. Set the flag from the very first visit.
         std::vector<Planet> overlapping(1024, Planet(0, 0, 0, 0, 1, 1));

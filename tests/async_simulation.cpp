@@ -91,6 +91,26 @@ int main() {
         finish(worker, paused);
         require(paused.elapsedSeconds == 1800, "Pause lost partial tick or caught up paused time");
 
+        PlanetSystem demanding;
+        demanding.setBodies({Planet(0, 0, 0, 0, 0.001, 1), Planet(4, 0, 1, 0, 0.001, 1)});
+        SimulationSession accuracy(demanding);
+        worker.advance(accuracy, 20000);
+        finish(worker, accuracy);
+        require(accuracy.system.accuracyLimitReached(), "Live worker lost accuracy warning");
+        const auto oldRevision = accuracy.stateRevision();
+        accuracy.toggleFineSteps();
+        require(accuracy.stateRevision() > oldRevision && accuracy.system.accuracyLimitReached(),
+            "Precision toggle failed to invalidate old work or erased warning");
+        accuracy.reset();
+        require(accuracy.system.usesFineSteps() && !accuracy.system.accuracyLimitReached(),
+            "Restart lost precision setting or retained warning");
+        worker.advance(accuracy, 20000);
+        finish(worker, accuracy);
+        require(!accuracy.system.accuracyLimitReached(), "Fine live integration still exceeded criterion");
+        accuracy.restore(demanding.getBodies(), 0, 4, 1e12, 1000);
+        require(accuracy.system.usesFineSteps() && !accuracy.system.accuracyLimitReached(),
+            "Load lost precision preference or retained warning");
+
         // A tight orbit forces many subdivisions; distant spectators make each
         // pair scan expensive. Polling, cancellation and teardown must stay fast.
         std::vector<Planet> bodies{Planet(-1e6, 0, 0, -4000, 1, 1e24),
@@ -120,7 +140,7 @@ int main() {
 
         // Also reject completed-but-unconsumed results for reset, load, launch,
         // speed and selection changes, not just cancellation during integration.
-        for (int action = 0; action < 5; ++action) {
+        for (int action = 0; action < 6; ++action) {
             SimulationSession changed(simple);
             worker.advance(changed, 20000);
             std::this_thread::sleep_for(10ms);
@@ -129,6 +149,7 @@ int main() {
             if (action == 2) changed.beginLaunch(1e12, 0);
             if (action == 3) changed.faster();
             if (action == 4) changed.selected = 0;
+            if (action == 5) changed.toggleFineSteps();
             worker.advance(changed, 0);
             require(!worker.busy() && changed.elapsedSeconds == (action == 1 ? 99 : 0),
                 "Obsolete completed result survived a control change");

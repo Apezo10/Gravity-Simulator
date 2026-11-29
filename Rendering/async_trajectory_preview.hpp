@@ -18,6 +18,7 @@ class AsyncTrajectoryPreview {
     struct Result {
         std::vector<std::vector<PredictedPoint>> paths;
         bool complete = false;
+        bool accuracyLimited = false;
         std::string error;
     };
 
@@ -27,6 +28,7 @@ class AsyncTrajectoryPreview {
     std::shared_ptr<Request> current, pending;
     std::unique_ptr<Result> published;
     bool complete = true;
+    bool accuracyLimited = false;
     std::string failure;
     // Declared last so all worker state exists before the thread starts.
     std::thread worker;
@@ -54,12 +56,15 @@ class AsyncTrajectoryPreview {
                 cancellation.check();
                 preview.begin(request->system, cancellation);
                 std::size_t samples = 0;
+                bool warned = false;
                 while (!preview.isComplete()) {
                     cancellation.check();
                     preview.advance(std::chrono::milliseconds(8), TrajectoryPreview::steps, cancellation);
                     const auto nextSamples = preview.paths.empty() ? 0 : preview.paths.front().size();
-                    if (nextSamples == samples && !preview.isComplete()) continue;
+                    const bool limited = preview.accuracyLimitReached();
+                    if (nextSamples == samples && limited == warned && !preview.isComplete()) continue;
                     samples = nextSamples;
+                    warned = limited;
                     auto result = std::make_unique<Result>();
                     result->paths.reserve(preview.paths.size());
                     for (const auto& path : preview.paths) {
@@ -67,6 +72,7 @@ class AsyncTrajectoryPreview {
                         result->paths.push_back(path);
                     }
                     result->complete = preview.isComplete();
+                    result->accuracyLimited = limited;
                     cancellation.check();
                     publish(request, std::move(result));
                 }
@@ -109,6 +115,7 @@ public:
             oldResult.swap(published);
         }
         complete = true;
+        accuracyLimited = false;
         failure.clear();
         paths.clear();
     }
@@ -137,10 +144,12 @@ public:
         if (!result) return;
         paths = std::move(result->paths);
         complete = result->complete;
+        accuracyLimited = result->accuracyLimited;
         failure = std::move(result->error);
     }
 
     bool isComplete() const { return complete; }
+    bool accuracyLimitReached() const { return accuracyLimited; }
     const std::string& error() const { return failure; }
     bool hasSamples() const {
         return !paths.empty() && !paths.front().empty();

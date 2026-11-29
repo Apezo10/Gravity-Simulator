@@ -57,6 +57,8 @@ public:
         return complete;
     }
 
+    bool accuracyLimitReached() const { return forecast.accuracyLimitReached(); }
+
     bool hasSamples() const {
         for (const auto& path : paths) if (!path.empty()) return true;
         return false;

@@ -112,6 +112,11 @@ public:
         return revision;
     }
 
+    void toggleFineSteps() {
+        system.setFineSteps(!system.usesFineSteps());
+        ++revision; // Cancel old live work and regenerate the forecast.
+    }
+
     void faster() {
         speedQuarters = std::min(16, speedQuarters * 2);
     }

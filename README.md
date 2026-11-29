@@ -18,6 +18,22 @@ the visible, completed state. Catch-up is bounded to 250 ms of wall time; overlo
 scenes run slower rather than building an unlimited backlog. The physics timing
 in the performance HUD reports completed worker batches, not UI polling time.
 
+## Integration accuracy
+
+The HUD warns when the adaptive integrator must take a step larger than its
+encounter criterion allows. This warning stays visible until reset or load,
+even if later steps are safe, because earlier integration error remains.
+Forecasts report the warning separately and do not change the live scene.
+
+Press **P** to toggle Standard (4096 substeps per update) and Fine (16384).
+Fine mode allows four times smaller minimum steps at potentially greater CPU
+cost; it does not guarantee accuracy for every scene. After a warning, enable
+Fine and press **R** to retry from the initial conditions, or **F9** to reload a
+known-good snapshot. Changing modes alone cannot repair previous error.
+If Fine also warns, use less extreme initial conditions. **Up/Down** changes
+playback speed only, so it cannot resolve this numerical limit. The integration
+mode is kept across reset/load as a session preference, not stored in snapshots.
+
 ## Saving experiments
 
 - **F5** saves the current bodies to `simulation.json` in the working directory,
