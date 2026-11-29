@@ -48,17 +48,17 @@ class SimulationSession {
         }
     }
 
-    void step(double seconds) {
+    void step(double seconds, const SimulationCancellation& cancellation) {
         ++revision;
 
 
-        const auto merges = system.update(seconds);
+        const auto merges = system.update(seconds, cancellation);
         for (const auto& [survivorIndex, removedIndex] : merges) {
             applyMerge(survivorIndex, removedIndex);
         }
         // A merge changes both kinetic and point-mass potential energy.
         // Start a new conservation interval rather than label that jump drift.
-        if (!merges.empty()) accuracyBaseline = measureAccuracy(system.getBodies());
+        if (!merges.empty()) accuracyBaseline = measureAccuracy(system.getBodies(), cancellation);
 
         elapsedSeconds += seconds;
         ++stepsSinceTrailSample;
@@ -198,7 +198,19 @@ public:
         cancelLaunch();
     }
 
-    void advance(std::int64_t microseconds) {
+    // Commit only integration state; UI preferences and save status remain local.
+    void acceptAdvance(SimulationSession&& completed) {
+        system = std::move(completed.system);
+        trails = std::move(completed.trails);
+        timing = completed.timing;
+        stepsSinceTrailSample = completed.stepsSinceTrailSample;
+        revision = completed.revision;
+        accuracyBaseline = completed.accuracyBaseline;
+        elapsedSeconds = completed.elapsedSeconds;
+        selected = completed.selected;
+    }
+
+    void advance(std::int64_t microseconds, const SimulationCancellation& cancellation = {}) {
 
 
         // Discard paused wall time to prevent a catch-up jump on resume.
@@ -206,8 +218,9 @@ public:
             return;
         }
 
-        timing.advance(microseconds, [this](double seconds) {
-                step(seconds);
+        timing.advance(microseconds, [this, &cancellation](double seconds) {
+                cancellation.check();
+                step(seconds, cancellation);
             }, speedQuarters);
     }
 };

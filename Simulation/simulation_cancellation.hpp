@@ -2,7 +2,7 @@
 #include <atomic>
 #include <cstddef>
 
-// Cancellation is for disposable forecast copies. An interrupted update may
+// Cancellation is for disposable worker copies. An interrupted update may
 // leave its private system partway through a step and must not be resumed.
 struct SimulationCancelled {};
 

@@ -29,9 +29,11 @@ inline MomentumDrift measureMomentumDrift(const AccuracyStats& current,
     return result;
 }
 
-inline AccuracyStats measureAccuracy(const std::vector<Planet>& bodies) {
+inline AccuracyStats measureAccuracy(const std::vector<Planet>& bodies,
+    const SimulationCancellation& cancellation = {}) {
     AccuracyStats result;
     for (std::size_t i = 0; i < bodies.size(); ++i) {
+        cancellation.check();
         const auto& a = bodies[i];
         const double kinetic = 0.5 * a.getMass() *
             (a.getXVelocity() * a.getXVelocity() + a.getYVelocity() * a.getYVelocity());
@@ -42,6 +44,7 @@ inline AccuracyStats measureAccuracy(const std::vector<Planet>& bodies) {
         result.momentumScale += std::hypot(a.getMass() * a.getXVelocity(),
             a.getMass() * a.getYVelocity());
         for (std::size_t j = i + 1; j < bodies.size(); ++j) {
+            cancellation.checkEvery(j);
             const auto& b = bodies[j];
             const double distance = std::hypot(b.getX() - a.getX(), b.getY() - a.getY());
             if (distance == 0) { result.energyDefined = false; continue; }

@@ -2,6 +2,7 @@
 #include "setup_menu.hpp"
 #include "simulation_timing.hpp"
 #include "simulation_save.hpp"
+#include "async_simulation.hpp"
 #include <iostream>
 #include <array>
 #include "performance_stats.hpp"
@@ -247,6 +248,7 @@ int main() {
     SimulationSession session(initialSystem);
 
     Renderer renderer(font);
+    AsyncSimulation physics;
 
     sf::Clock frameClock;
     auto previousFrame = std::chrono::steady_clock::now();
@@ -254,24 +256,33 @@ int main() {
 
     while (window.isOpen()) {
 
-        // Advance existing bodies before input so a new asteroid is drawn at
-        // its click position, without skipping time for the entire system.
+        // Handle controls against the last committed state before accepting
+        // worker results. A pause/reset must win over an in-flight update.
         const auto currentFrame = std::chrono::steady_clock::now();
         const double frameMs = std::chrono::duration<double, std::milli>(currentFrame - previousFrame).count();
         previousFrame = currentFrame;
-        const auto elapsed = frameClock.restart().asMicroseconds();
-        const double physicsMs = measureMilliseconds([&] { session.advance(elapsed); });
-        followSelectedBody(session, camera);
+        auto elapsed = frameClock.restart().asMicroseconds();
 
 
         while (const auto event = window.pollEvent()) {
+            const auto revision = session.stateRevision();
+            const auto selected = session.selected;
+            const auto speed = session.speed();
+            const bool paused = session.paused;
             handleEvent(*event, window, session, camera, renderer, frameClock);
+            if (revision != session.stateRevision() || selected != session.selected ||
+                speed != session.speed() || paused != session.paused) {
+                physics.cancel();
+                elapsed = 0;
+            }
         }
 
 
         if (!window.isOpen()) {
             break;
         }
+
+        const double physicsMs = physics.advance(session, elapsed);
 
         window.clear();
 

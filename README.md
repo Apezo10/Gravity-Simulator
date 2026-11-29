@@ -10,7 +10,13 @@ CMake downloads SFML and nlohmann/json on the first configure.
 Trajectory previews run on a background worker while paused or aiming. Changing
 the launch replaces the pending forecast; resuming cancels it. Paths appear as
 samples become available, and obsolete results are discarded. Live simulation
-physics still runs on the main thread.
+physics also runs on a background worker. The window renders the last completed
+state while integration is in progress, so expensive encounters do not block
+pause, reset, camera controls, or closing the window. Pause, reset, load, launch,
+speed changes, and selection changes discard obsolete in-flight work. Saves use
+the visible, completed state. Catch-up is bounded to 250 ms of wall time; overloaded
+scenes run slower rather than building an unlimited backlog. The physics timing
+in the performance HUD reports completed worker batches, not UI polling time.
 
 ## Saving experiments
 
