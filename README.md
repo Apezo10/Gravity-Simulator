@@ -42,19 +42,28 @@ mode is kept across reset/load as a session preference, not stored in snapshots.
 
 ## Saving experiments
 
-- **F5** saves the current bodies to `simulation.json` in the working directory,
-  replacing the previous snapshot after the new file has been written successfully.
-- **F9** loads that file, fits the camera to the scene, and pauses. Press **Space**
-  to continue. The loaded bodies become the new **R** reset point.
-- The HUD shows success or failure. A failed load leaves the current scene intact.
+- **F5** opens the save menu. Type a name and press Enter or click Save.
+  Names support 1-32 letters, numbers, spaces, hyphens, and underscores, with no
+  leading or trailing spaces. Selecting an existing name lets you overwrite it
+  after a second confirmation; Esc cancels that confirmation.
+- **F9** opens the load menu. Select a snapshot with the mouse or Up/Down, then
+  press Enter or click Load. Previous/Next browse pages of saved experiments.
+- Simulation time is held while either menu is open. Cancel resumes the prior
+  running/paused state. Loading fits the camera and pauses; Space continues.
+  The loaded bodies become the new **R** reset point. Opening a menu cancels an
+  asteroid still being aimed.
+- Named snapshots live in `saves/slot-<name>.json` under the working directory.
+  An existing `simulation.json` appears as **Legacy quick-save** in the menu.
+  Saving that entry creates a named copy and leaves the legacy file intact.
+- Failed saves/loads stay in the menu with an error. A failed load leaves the
+  current scene intact; a failed save does not replace the previous snapshot.
 
 Snapshots preserve full double precision for positions, velocities, mass, and
 radius, plus body names, colors, black hole flags, elapsed time, simulation speed,
 and launch properties. An asteroid still being aimed is excluded. Trails,
 selection, and conservation baselines restart when loading. Reset starts time at
 zero, using the loaded bodies. The versioned JSON format supports up to 10000
-bodies and 16 MiB per file. Copy or rename snapshots to keep multiple experiments;
-restore a snapshot to `simulation.json` before pressing F9.
+bodies and 16 MiB per file. Use distinct names to keep multiple experiments.
 
 Snapshots use the same body limits as custom setup: position within +/-1e20 m,
 velocity within +/-1e8 m/s, radius from 1e-3 to 1e15 m, and mass from 1e-12 to

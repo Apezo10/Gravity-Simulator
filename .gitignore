@@ -7,3 +7,5 @@ CMakeUserPresets.json
 # Experiments saved by the application.
 simulation.json
 simulation.json.tmp
+
+/saves/

@@ -1,7 +1,7 @@
 #include "renderer.hpp"
 #include "setup_menu.hpp"
 #include "simulation_timing.hpp"
-#include "simulation_save.hpp"
+#include "save_menu.hpp"
 #include "async_simulation.hpp"
 #include <iostream>
 #include <array>
@@ -38,24 +38,6 @@ namespace {
 
 
         switch (key) {
-            case sf::Keyboard::Key::F5: {
-                std::string error;
-                session.fileStatus = saveSimulation(session, "simulation.json", error)
-                    ? "Saved simulation.json" : "Save failed: " + error;
-                frameClock.restart();
-                break;
-            }
-            case sf::Keyboard::Key::F9: {
-                std::string error;
-                if (loadSimulation(session, "simulation.json", error)) {
-                    camera.reset();
-                    camera.dragging = false;
-                    camera.fitBodies(session.system.getBodies());
-                    session.fileStatus = "Loaded simulation.json (paused)";
-                } else session.fileStatus = "Load failed: " + error;
-                frameClock.restart();
-                break;
-            }
             case sf::Keyboard::Key::Home:
             if (camera.fitBodies(session.system.getBodies())) {
                 session.following = false;
@@ -268,6 +250,27 @@ int main() {
 
 
         while (const auto event = window.pollEvent()) {
+            if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key &&
+                (key->code == sf::Keyboard::Key::F5 || key->code == sf::Keyboard::Key::F9)) {
+                physics.cancel();
+                if (session.launch) session.cancelLaunch();
+                camera.dragging = false;
+                const bool loaded = showSaveMenu(window, font, session,
+                    key->code == sf::Keyboard::Key::F5);
+                if (!window.isOpen()) break;
+                camera.resize(window.getSize());
+                window.setView(sf::View(sf::FloatRect({0.f, 0.f},
+                    {static_cast<float>(camera.viewport.x), static_cast<float>(camera.viewport.y)})));
+                if (loaded) {
+                    camera.reset();
+                    camera.fitBodies(session.system.getBodies());
+                }
+                // Menu wall time must never become simulation catch-up time.
+                frameClock.restart();
+                previousFrame = std::chrono::steady_clock::now();
+                elapsed = 0;
+                continue;
+            }
             const auto revision = session.stateRevision();
             const auto selected = session.selected;
             const auto speed = session.speed();

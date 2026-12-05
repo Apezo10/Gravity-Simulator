@@ -33,12 +33,16 @@ target_link_libraries(simulation_save PUBLIC simulation PRIVATE nlohmann_json::n
 add_library(simulation_setup STATIC Simulation/setup.cpp)
 target_link_libraries(simulation_setup PUBLIC simulation)
 
-add_executable(vectors main.cpp Rendering/renderer.cpp Rendering/setup_menu.cpp)
+add_executable(vectors main.cpp Rendering/renderer.cpp Rendering/setup_menu.cpp Rendering/save_menu.cpp)
 target_link_libraries(vectors PRIVATE simulation_setup simulation_save SFML::Graphics Threads::Threads)
 target_compile_definitions(vectors PRIVATE SIM_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/Rendering/tuffy.ttf")
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(save_slots_tests tests/save_slots.cpp)
+    target_link_libraries(save_slots_tests PRIVATE simulation_save)
+    add_test(NAME save_slots COMMAND save_slots_tests)
+    set_tests_properties(save_slots PROPERTIES TIMEOUT 15)
     add_executable(async_accuracy_tests tests/async_accuracy.cpp)
     target_link_libraries(async_accuracy_tests PRIVATE simulation Threads::Threads)
     add_test(NAME async_accuracy COMMAND async_accuracy_tests)
