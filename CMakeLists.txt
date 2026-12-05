@@ -39,6 +39,10 @@ target_compile_definitions(vectors PRIVATE SIM_FONT_PATH="${CMAKE_CURRENT_SOURCE
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(async_accuracy_tests tests/async_accuracy.cpp)
+    target_link_libraries(async_accuracy_tests PRIVATE simulation Threads::Threads)
+    add_test(NAME async_accuracy COMMAND async_accuracy_tests)
+    set_tests_properties(async_accuracy PROPERTIES TIMEOUT 15)
     add_executable(async_simulation_tests tests/async_simulation.cpp)
     target_link_libraries(async_simulation_tests PRIVATE simulation Threads::Threads)
     add_test(NAME async_simulation COMMAND async_simulation_tests)

@@ -3,6 +3,7 @@
 #include "async_trajectory_preview.hpp"
 #include "performance_stats.hpp"
 #include "body_markers.hpp"
+#include "async_accuracy.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -20,11 +21,7 @@ namespace {
         sf::Text text;
         sf::RectangleShape background;
         string contents;
-        sf::Clock accuracyRefresh;
-        AccuracyStats accuracy;
-        AccuracyStats displayedBaseline;
-        bool accuracyVisible = false;
-        double displayedCollisionLoss = 0;
+        AsyncAccuracy accuracyWorker;
 
     public:
         explicit StatusDisplay(const sf::Font& font) : text(font, "", 14) {
@@ -67,15 +64,16 @@ namespace {
             if (!session.fileStatus.empty()) contents += session.fileStatus + "\n";
             if (!previewError.empty()) contents += "Forecast failed: " + previewError + "\n";
 
-            if (session.showAccuracy) {
-                if (!accuracyVisible || accuracyRefresh.getElapsedTime().asMilliseconds() >= 500) {
-                    accuracy = measureAccuracy(session.system.getBodies());
-                    displayedBaseline = session.getAccuracyBaseline();
-                    displayedCollisionLoss = session.system.getCollisionKineticLoss();
-                    accuracyRefresh.restart();
-                }
-                const auto& baseline = displayedBaseline;
+            accuracyWorker.update(session);
+            if (session.showAccuracy && !accuracyWorker.result())
+                contents += "Accuracy: calculating...\n";
+            if (session.showAccuracy && accuracyWorker.result()) {
+                const auto& result = *accuracyWorker.result();
+                const auto& accuracy = result.accuracy;
+                const auto& baseline = result.baseline;
                 contents += "Accuracy: since last reset, launch or merge\n";
+                snprintf(row, sizeof(row), "Sample: day %.2f\n", result.elapsedSeconds / 86400.0);
+                contents += row;
                 if (accuracy.energyDefined && baseline.energyDefined) {
                     const double drift = accuracy.energy - baseline.energy;
                     snprintf(row, sizeof(row), "Energy: %.3e J | Drift: %+.3e J\n", accuracy.energy, drift);
@@ -100,10 +98,9 @@ namespace {
                         contents += row;
                     }
                 } else contents += "Momentum drift: undefined for extreme bodies\n";
-                snprintf(row, sizeof(row), "Merge kinetic loss: %.3e J\n", displayedCollisionLoss);
+                snprintf(row, sizeof(row), "Merge kinetic loss: %.3e J\n", result.collisionLoss);
                 contents += row;
             }
-            accuracyVisible = session.showAccuracy;
 
             if (session.showPerformance) {
                 const auto& p = performance.average;

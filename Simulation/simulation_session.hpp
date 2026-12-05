@@ -23,6 +23,7 @@ class SimulationSession {
     int stepsSinceTrailSample = 0;
     std::uint64_t revision = 0;
     AccuracyStats accuracyBaseline;
+    std::uint64_t conservationInterval = 0;
 
     // Integer quarter-speed units represent 0.25x through 4x exactly.
     int speedQuarters = 4;
@@ -58,7 +59,10 @@ class SimulationSession {
         }
         // A merge changes both kinetic and point-mass potential energy.
         // Start a new conservation interval rather than label that jump drift.
-        if (!merges.empty()) accuracyBaseline = measureAccuracy(system.getBodies(), cancellation);
+        if (!merges.empty()) {
+            accuracyBaseline = measureAccuracy(system.getBodies(), cancellation);
+            ++conservationInterval;
+        }
 
         elapsedSeconds += seconds;
         ++stepsSinceTrailSample;
@@ -106,6 +110,7 @@ public:
     double speed() const {
         return speedQuarters / 4.0;
     }
+    std::uint64_t accuracyInterval() const { return conservationInterval; }
     const AccuracyStats& getAccuracyBaseline() const { return accuracyBaseline; }
 
     std::uint64_t stateRevision() const {
@@ -149,6 +154,7 @@ public:
         launch.reset();
         system.setBodies(initialBodies);
         accuracyBaseline = measureAccuracy(system.getBodies());
+        ++conservationInterval;
         timing = SimulationTiming{
         };
         stepsSinceTrailSample = 0;
@@ -170,6 +176,7 @@ public:
         ++revision;
         system.addAsteroid(x, y, vx, vy, launchRadius, launchMass);
         accuracyBaseline = measureAccuracy(system.getBodies());
+        ++conservationInterval;
         trails.emplace_back();
         trails.back().add(system.getBodies().back());
     }
@@ -198,6 +205,7 @@ public:
 
         launch->addTo(system);
         accuracyBaseline = measureAccuracy(system.getBodies());
+        ++conservationInterval;
         trails.emplace_back();
         trails.back().add(system.getBodies().back());
         cancelLaunch();
@@ -211,6 +219,7 @@ public:
         stepsSinceTrailSample = completed.stepsSinceTrailSample;
         revision = completed.revision;
         accuracyBaseline = completed.accuracyBaseline;
+        conservationInterval = completed.conservationInterval;
         elapsedSeconds = completed.elapsedSeconds;
         selected = completed.selected;
     }

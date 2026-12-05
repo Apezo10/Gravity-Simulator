@@ -18,6 +18,12 @@ the visible, completed state. Catch-up is bounded to 250 ms of wall time; overlo
 scenes run slower rather than building an unlimited backlog. The physics timing
 in the performance HUD reports completed worker batches, not UI polling time.
 
+The F4 accuracy HUD computes pairwise energy on a separate background worker.
+It displays the latest completed sample's simulation time and matching conservation
+baseline, refreshing at most twice per second without restarting unfinished scans.
+Reset, load, launch, merge, and hiding the HUD discard obsolete samples. While a
+replacement is pending, the HUD shows `Accuracy: calculating...`.
+
 ## Integration accuracy
 
 The HUD warns when the adaptive integrator must take a step larger than its
