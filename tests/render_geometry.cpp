@@ -1,6 +1,7 @@
 #include "body_marker_batch.hpp"
 #include "trail_geometry.hpp"
 #include "trail_batch.hpp"
+#include "step_control.hpp"
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Image.hpp>
 #include <chrono>
@@ -252,6 +253,10 @@ void benchmarkTrailPreparation() {
 
 int main() {
     try {
+        const auto button = stepButtonBounds({800, 600});
+        require(button && button->contains({700, 575}) && !button->contains({300, 300}) &&
+            stepButtonBounds({500, 300})->contains({400, 275}) && !stepButtonBounds({100, 80}),
+            "Step control hitbox does not match its viewport position");
         checkMarkerPixels();
         checkTrails();
         checkTrailCache();

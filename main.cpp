@@ -2,6 +2,8 @@
 #include "setup_menu.hpp"
 #include "simulation_timing.hpp"
 #include "save_menu.hpp"
+#include "body_editor.hpp"
+#include "step_control.hpp"
 #include "async_simulation.hpp"
 #include <iostream>
 #include <array>
@@ -38,6 +40,9 @@ namespace {
 
 
         switch (key) {
+            case sf::Keyboard::Key::F1:
+            session.showHelp = !session.showHelp;
+            break;
             case sf::Keyboard::Key::Home:
             if (camera.fitBodies(session.system.getBodies())) {
                 session.following = false;
@@ -121,6 +126,11 @@ namespace {
         }
 
         if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
+            if (key->control && key->code == sf::Keyboard::Key::Z) {
+                if (!session.undo()) session.fileStatus = "Nothing to undo.";
+                frameClock.restart();
+                return;
+            }
             handleKey(key->code, session, camera, frameClock);
         }
 
@@ -250,13 +260,29 @@ int main() {
 
 
         while (const auto event = window.pollEvent()) {
+            if (const auto* mouse = event->getIf<sf::Event::MouseButtonPressed>(); mouse &&
+                mouse->button == sf::Mouse::Button::Left && session.paused && !session.launch) {
+                const auto bounds = stepButtonBounds(window.getSize());
+                if (bounds && bounds->contains(window.mapPixelToCoords(mouse->position))) {
+                    if (physics.stepOnce(session)) { frameClock.restart(); elapsed = 0; }
+                    continue; // A button press must never start an asteroid launch.
+                }
+            }
+            if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key && key->code == sf::Keyboard::Key::N) {
+                if (physics.stepOnce(session)) {
+                    frameClock.restart();
+                    elapsed = 0;
+                }
+                continue;
+            }
             if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key &&
-                (key->code == sf::Keyboard::Key::F5 || key->code == sf::Keyboard::Key::F9)) {
+                (key->code == sf::Keyboard::Key::F2 || key->code == sf::Keyboard::Key::F5 || key->code == sf::Keyboard::Key::F9)) {
                 physics.cancel();
                 if (session.launch) session.cancelLaunch();
                 camera.dragging = false;
-                const bool loaded = showSaveMenu(window, font, session,
-                    key->code == sf::Keyboard::Key::F5);
+                bool loaded = false;
+                if (key->code == sf::Keyboard::Key::F2) showBodyEditor(window, font, session);
+                else loaded = showSaveMenu(window, font, session, key->code == sf::Keyboard::Key::F5);
                 if (!window.isOpen()) break;
                 camera.resize(window.getSize());
                 window.setView(sf::View(sf::FloatRect({0.f, 0.f},
@@ -293,7 +319,7 @@ int main() {
         window.clear();
 
         followSelectedBody(session, camera);
-        renderer.draw(window, session, camera, frameMs, physicsMs);
+        renderer.draw(window, session, camera, frameMs, physicsMs, session.paused && physics.busy());
         window.display();
     }
 

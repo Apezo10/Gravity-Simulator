@@ -33,12 +33,16 @@ target_link_libraries(simulation_save PUBLIC simulation PRIVATE nlohmann_json::n
 add_library(simulation_setup STATIC Simulation/setup.cpp)
 target_link_libraries(simulation_setup PUBLIC simulation)
 
-add_executable(vectors main.cpp Rendering/renderer.cpp Rendering/setup_menu.cpp Rendering/save_menu.cpp)
+add_executable(vectors main.cpp Rendering/renderer.cpp Rendering/setup_menu.cpp Rendering/save_menu.cpp Rendering/body_editor.cpp)
 target_link_libraries(vectors PRIVATE simulation_setup simulation_save SFML::Graphics Threads::Threads)
 target_compile_definitions(vectors PRIVATE SIM_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/Rendering/tuffy.ttf")
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(experiment_controls_tests tests/experiment_controls.cpp)
+    target_link_libraries(experiment_controls_tests PRIVATE simulation Threads::Threads)
+    add_test(NAME experiment_controls COMMAND experiment_controls_tests)
+    set_tests_properties(experiment_controls PROPERTIES TIMEOUT 15)
     add_executable(render_geometry_tests tests/render_geometry.cpp)
     target_link_libraries(render_geometry_tests PRIVATE simulation SFML::Graphics)
     add_test(NAME render_geometry COMMAND render_geometry_tests)

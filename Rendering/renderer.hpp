@@ -16,5 +16,5 @@ public:
     std::optional<std::size_t> pickBody(sf::Vector2f mouse,
         const std::vector<Planet>& bodies, const Camera& camera) const;
     void draw(sf::RenderWindow& window, const SimulationSession& session, const Camera& camera,
-        double frameMs, double physicsMs);
+        double frameMs, double physicsMs, bool stepping = false);
 };

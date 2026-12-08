@@ -4,6 +4,8 @@
 #include "simulation_timing.hpp"
 #include <optional>
 #include <memory>
+#include <deque>
+#include "input_limits.hpp"
 #include "accuracy_stats.hpp"
 
 struct AsteroidLaunch {
@@ -34,6 +36,27 @@ class SimulationSession {
     double launchMass = 1.0e12;
     double launchRadius = 1000.0;
 
+    struct UndoState {
+        PlanetSystem system;
+        SimulationTiming timing;
+        int stepsSinceTrailSample;
+        std::optional<std::size_t> selected;
+        double elapsedSeconds;
+        bool following;
+    };
+    std::deque<UndoState> undoHistory;
+
+    void rememberUndo() {
+        undoHistory.push_back({system, timing, stepsSinceTrailSample, selected, elapsedSeconds, following});
+        if (undoHistory.size() > 8) undoHistory.pop_front();
+    }
+
+    void restartTrails() {
+        const auto& bodies = system.getBodies();
+        trails.assign(bodies.size(), OrbitTrail{});
+        for (std::size_t i = 0; i < bodies.size(); ++i) trails[i].add(bodies[i]);
+    }
+
     void applyTrailMerge(std::size_t survivorIndex, std::size_t removedIndex) {
         trails[survivorIndex] = OrbitTrail{
         };
@@ -55,30 +78,34 @@ class SimulationSession {
         }
     }
 
-    // Both synchronous and worker advances use the same integration and sample
-    // schedule. Only the destination of merge/sample events differs.
+    template <typename State, typename Merge, typename Sample>
+    static void stepPhysics(State& state, const SimulationCancellation& cancellation,
+        Merge merged, Sample sampled) {
+        cancellation.check();
+        ++state.revision;
+        const auto merges = state.system.update(PHYSICS_STEP_SECONDS, cancellation);
+        for (const auto& [survivorIndex, removedIndex] : merges) {
+            remapSelection(state.selected, survivorIndex, removedIndex);
+            merged(survivorIndex, removedIndex);
+        }
+        if (!merges.empty()) {
+            state.accuracyBaseline = std::make_shared<const std::vector<Planet>>(state.system.getBodies());
+            ++state.conservationInterval;
+        }
+        state.elapsedSeconds += PHYSICS_STEP_SECONDS;
+        if (++state.stepsSinceTrailSample == 4) {
+            sampled(state.system.getBodies());
+            state.stepsSinceTrailSample = 0;
+        }
+    }
+
+    // Stepping and playback share physics and trail sampling. A manual step
+    // never consumes the fractional playback tick or depends on speed.
     template <typename State, typename Merge, typename Sample>
     static void advancePhysics(State& state, std::int64_t microseconds,
         const SimulationCancellation& cancellation, Merge merged, Sample sampled) {
-        state.timing.advance(microseconds, [&](double seconds) {
-            cancellation.check();
-            ++state.revision;
-            const auto merges = state.system.update(seconds, cancellation);
-            for (const auto& [survivorIndex, removedIndex] : merges) {
-                remapSelection(state.selected, survivorIndex, removedIndex);
-                merged(survivorIndex, removedIndex);
-            }
-            // A merge starts a new conservation interval, without a pair scan.
-            if (!merges.empty()) {
-                state.accuracyBaseline = std::make_shared<const std::vector<Planet>>(state.system.getBodies());
-                ++state.conservationInterval;
-            }
-            state.elapsedSeconds += seconds;
-            ++state.stepsSinceTrailSample;
-            if (state.stepsSinceTrailSample == 4) {
-                sampled(state.system.getBodies());
-                state.stepsSinceTrailSample = 0;
-            }
+        state.timing.advance(microseconds, [&](double) {
+            stepPhysics(state, cancellation, merged, sampled);
         }, state.speedQuarters);
     }
 
@@ -111,6 +138,19 @@ public:
               selected(source.selected) {}
 
     public:
+        void stepOnce(const SimulationCancellation& cancellation = {}) {
+            stepPhysics(*this, cancellation,
+                [this](std::size_t survivor, std::size_t removed) {
+                    trailUpdates.push_back({true, survivor, removed, {}});
+                },
+                [this](const std::vector<Planet>& bodies) {
+                    TrailUpdate update;
+                    update.points.reserve(bodies.size());
+                    for (const auto& body : bodies) update.points.push_back({body.getX(), body.getY()});
+                    trailUpdates.push_back(std::move(update));
+                });
+        }
+
         void advance(std::int64_t microseconds, const SimulationCancellation& cancellation = {}) {
             advancePhysics(*this, microseconds, cancellation,
                 [this](std::size_t survivor, std::size_t removed) {
@@ -133,6 +173,7 @@ public:
     bool following = false;
     bool showPerformance = false;
     bool showAccuracy = false;
+    bool showHelp = false;
     std::optional<std::size_t> selected;
     double elapsedSeconds = 0;
     std::optional<AsteroidLaunch> launch;
@@ -199,6 +240,7 @@ public:
 
     void reset() {
         ++revision;
+        undoHistory.clear();
         launch.reset();
         system.setBodies(initialBodies);
         accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
@@ -221,6 +263,7 @@ public:
     }
 
     void addAsteroid(double x, double y, double vx = 0, double vy = 0) {
+        rememberUndo();
         ++revision;
         system.addAsteroid(x, y, vx, vy, launchRadius, launchMass);
         accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
@@ -251,12 +294,69 @@ public:
     void finishLaunch() {
         if (!launch) return;
 
+        rememberUndo();
         launch->addTo(system);
         accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
         ++conservationInterval;
         trails.emplace_back();
         trails.back().add(system.getBodies().back());
         cancelLaunch();
+    }
+
+    bool editSelectedBody(double mass, double radius, double vx, double vy, std::string& error) {
+        if (!selected || *selected >= system.getBodies().size()) {
+            error = "Select a body before editing.";
+            return false;
+        }
+        for (const auto& field : {std::pair<std::size_t, double>{5, mass}, {4, radius}, {2, vx}, {3, vy}}) {
+            if (!InputLimits::valid(field.first, field.second)) {
+                error = InputLimits::error(field.first);
+                return false;
+            }
+        }
+        error.clear();
+        const auto& body = system.getBodies()[*selected];
+        if (mass == body.getMass() && radius == body.getRadius() &&
+            vx == body.getXVelocity() && vy == body.getYVelocity()) return true;
+        Planet replacement(body.getX(), body.getY(), vx, vy, radius, mass,
+            body.getColor(), body.isBlackHole(), body.storedName());
+        rememberUndo();
+        system.replaceBody(*selected, std::move(replacement));
+        accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
+        ++conservationInterval;
+        ++revision;
+        launch.reset();
+        paused = true;
+        fileStatus = "Body updated (paused). Ctrl+Z: undo.";
+        return true;
+    }
+
+    bool canUndo() const { return !undoHistory.empty(); }
+
+    bool undo() {
+        if (launch) {
+            cancelLaunch();
+            fileStatus = "Launch cancelled.";
+            return true;
+        }
+        if (undoHistory.empty()) return false;
+        auto previous = std::move(undoHistory.back());
+        undoHistory.pop_back();
+        const bool fine = system.usesFineSteps();
+        system = std::move(previous.system);
+        system.setFineSteps(fine);
+        timing = previous.timing;
+        stepsSinceTrailSample = previous.stepsSinceTrailSample;
+        elapsedSeconds = previous.elapsedSeconds;
+        selected = previous.selected;
+        following = previous.following;
+        paused = true;
+        ++revision;
+        accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
+        ++conservationInterval;
+        restartTrails();
+        fileStatus = "Undone: restored the state before the last launch/edit (paused).";
+        return true;
     }
 
     Advance captureAdvance() const { return Advance(*this); }

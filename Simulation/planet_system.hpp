@@ -29,6 +29,10 @@ class PlanetSystem {
         const SimulationCancellation& cancellation);
 
 public:
+    void replaceBody(std::size_t index, Planet body) {
+        planets.at(index) = std::move(body);
+        accelerationsReady = false;
+    }
     void addAsteroid(double x, double y, double vx = 0, double vy = 0,
         double radius = 1000.0, double mass = 1.0e12);
     void setBodies(std::vector<Planet> bodies) {

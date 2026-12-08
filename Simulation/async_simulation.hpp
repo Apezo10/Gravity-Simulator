@@ -16,16 +16,17 @@ class AsyncSimulation {
         const double speed;
         const std::optional<std::size_t> selected;
         const std::int64_t microseconds;
+        const bool singleStep;
         std::atomic<bool> cancelled{false};
         double physicsMs = 0;
         std::string error;
 
-        Request(const SimulationSession& source, std::int64_t elapsed)
+        Request(const SimulationSession& source, std::int64_t elapsed, bool step = false)
             : integration(source.captureAdvance()), revision(source.stateRevision()), speed(source.speed()),
-              selected(source.selected), microseconds(elapsed) {}
+              selected(source.selected), microseconds(elapsed), singleStep(step) {}
 
         bool matches(const SimulationSession& visible) const {
-            return !visible.paused && !visible.launch &&
+            return visible.paused == singleStep && !visible.launch &&
                 revision == visible.stateRevision() && speed == visible.speed() &&
                 selected == visible.selected;
         }
@@ -52,7 +53,8 @@ class AsyncSimulation {
             try {
                 const SimulationCancellation cancellation{&request->cancelled};
                 cancellation.check();
-                request->integration.advance(request->microseconds, cancellation);
+                if (request->singleStep) request->integration.stepOnce(cancellation);
+                else request->integration.advance(request->microseconds, cancellation);
                 cancellation.check();
             } catch (const SimulationCancelled&) {
                 continue; // Partial integrations are never visible or resumed.
@@ -97,10 +99,24 @@ public:
 
     bool busy() const { return current != nullptr; }
 
+    // One request at a time; repeated presses never build a step backlog.
+    bool stepOnce(const SimulationSession& session) {
+        if (!session.paused || session.launch) return false;
+        if (current && current->singleStep && current->matches(session)) return false;
+        cancel();
+        current = std::make_shared<Request>(session, 0, true);
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            pending = current;
+        }
+        wake.notify_one();
+        return true;
+    }
+
     // Return worker CPU time only when a completed batch is consumed, so the
     // performance HUD does not mislabel UI polling time as physics work.
     double advance(SimulationSession& session, std::int64_t microseconds) {
-        if (session.paused || session.launch) {
+        if (session.launch || (session.paused && (!current || !current->singleStep))) {
             cancel();
             return 0;
         }
@@ -108,7 +124,7 @@ public:
             cancel();
             microseconds = 0;
         }
-        pendingTicks = std::min<std::int64_t>(250000,
+        if (!session.paused) pendingTicks = std::min<std::int64_t>(250000,
             pendingTicks + std::clamp<std::int64_t>(microseconds, 0, 250000));
 
         std::shared_ptr<Request> result;
@@ -128,7 +144,7 @@ public:
             }
             session.acceptAdvance(std::move(result->integration));
         }
-        if (!current && pendingTicks > 0) {
+        if (!current && pendingTicks > 0 && !session.paused) {
             auto request = std::make_shared<Request>(session, pendingTicks);
             pendingTicks = 0;
             current = request;

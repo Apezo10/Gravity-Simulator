@@ -63,6 +63,36 @@ If Fine also warns, use less extreme initial conditions. **Up/Down** changes
 playback speed only, so it cannot resolve this numerical limit. The integration
 mode is kept across reset/load as a session preference, not stored in snapshots.
 
+## Experiment controls
+
+- **Space** pauses/resumes. While paused, click **Step 30 min** at the bottom
+  right or press **N** to advance exactly one 1800-second physics step and stay
+  paused. This uses the background physics worker, independent of playback
+  speed. Repeated presses while a step is pending do not queue extra steps.
+  Reset, load, launch, edit, undo, and resuming discard an obsolete pending step.
+- **Shift-click** selects a body; **F2** opens its editor. Change mass, radius,
+  or X/Y velocity in SI units, using scientific notation if desired. Click a
+  field or use Tab/Shift+Tab; Enter or **Apply and pause** commits all fields
+  together. Invalid values keep the editor open without changing the scene.
+  Esc/**Cancel** returns to the previous pause state. Applying leaves the scene
+  paused, preserves position/name/color/black-hole status, and starts a new
+  conservation baseline without clearing an existing accuracy warning.
+- **Ctrl+Z** undoes the last launch or body edit, keeping up to eight actions.
+  It restores the entire state and simulation time from immediately before that
+  action, including bodies that have since merged, then pauses and restarts
+  trails and the conservation baseline. Undoing an aiming draft cancels it
+  without consuming a committed action. Reset/load clear undo history. Playback
+  speed, integration mode, and HUD preferences stay unchanged; undo history is
+  not saved in snapshots or copied into physics requests.
+- **F1** expands/collapses the help panel, which starts collapsed. Selected-body
+  details and warnings remain visible in the compact view. Keyboard stepping is
+  available even when the window is too small to display the step button.
+
+Opening the body editor holds simulation time and cancels an asteroid being
+aimed. Time spent in the editor never becomes playback catch-up time. Edits
+leave historical trails intact; reset continues to use the original/loaded
+starting bodies. Save the edited experiment to make it a reusable starting point.
+
 ## Saving experiments
 
 - **F5** opens the save menu. Type a name and press Enter or click Save.
