@@ -1,7 +1,8 @@
 #include "renderer.hpp"
 #include "setup_menu.hpp"
 #include "simulation_timing.hpp"
-#include "simulation_save.hpp"
+#include "save_menu.hpp"
+#include "async_simulation.hpp"
 #include <iostream>
 #include <array>
 #include "performance_stats.hpp"
@@ -37,24 +38,6 @@ namespace {
 
 
         switch (key) {
-            case sf::Keyboard::Key::F5: {
-                std::string error;
-                session.fileStatus = saveSimulation(session, "simulation.json", error)
-                    ? "Saved simulation.json" : "Save failed: " + error;
-                frameClock.restart();
-                break;
-            }
-            case sf::Keyboard::Key::F9: {
-                std::string error;
-                if (loadSimulation(session, "simulation.json", error)) {
-                    camera.reset();
-                    camera.dragging = false;
-                    camera.fitBodies(session.system.getBodies());
-                    session.fileStatus = "Loaded simulation.json (paused)";
-                } else session.fileStatus = "Load failed: " + error;
-                frameClock.restart();
-                break;
-            }
             case sf::Keyboard::Key::Home:
             if (camera.fitBodies(session.system.getBodies())) {
                 session.following = false;
@@ -76,6 +59,9 @@ namespace {
             break;
             case sf::Keyboard::Key::F4:
             session.showAccuracy = !session.showAccuracy;
+            break;
+            case sf::Keyboard::Key::P:
+            session.toggleFineSteps();
             break;
             case sf::Keyboard::Key::F3:
             session.showPerformance = !session.showPerformance;
@@ -247,6 +233,7 @@ int main() {
     SimulationSession session(initialSystem);
 
     Renderer renderer(font);
+    AsyncSimulation physics;
 
     sf::Clock frameClock;
     auto previousFrame = std::chrono::steady_clock::now();
@@ -254,24 +241,54 @@ int main() {
 
     while (window.isOpen()) {
 
-        // Advance existing bodies before input so a new asteroid is drawn at
-        // its click position, without skipping time for the entire system.
+        // Handle controls against the last committed state before accepting
+        // worker results. A pause/reset must win over an in-flight update.
         const auto currentFrame = std::chrono::steady_clock::now();
         const double frameMs = std::chrono::duration<double, std::milli>(currentFrame - previousFrame).count();
         previousFrame = currentFrame;
-        const auto elapsed = frameClock.restart().asMicroseconds();
-        const double physicsMs = measureMilliseconds([&] { session.advance(elapsed); });
-        followSelectedBody(session, camera);
+        auto elapsed = frameClock.restart().asMicroseconds();
 
 
         while (const auto event = window.pollEvent()) {
+            if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key &&
+                (key->code == sf::Keyboard::Key::F5 || key->code == sf::Keyboard::Key::F9)) {
+                physics.cancel();
+                if (session.launch) session.cancelLaunch();
+                camera.dragging = false;
+                const bool loaded = showSaveMenu(window, font, session,
+                    key->code == sf::Keyboard::Key::F5);
+                if (!window.isOpen()) break;
+                camera.resize(window.getSize());
+                window.setView(sf::View(sf::FloatRect({0.f, 0.f},
+                    {static_cast<float>(camera.viewport.x), static_cast<float>(camera.viewport.y)})));
+                if (loaded) {
+                    camera.reset();
+                    camera.fitBodies(session.system.getBodies());
+                }
+                // Menu wall time must never become simulation catch-up time.
+                frameClock.restart();
+                previousFrame = std::chrono::steady_clock::now();
+                elapsed = 0;
+                continue;
+            }
+            const auto revision = session.stateRevision();
+            const auto selected = session.selected;
+            const auto speed = session.speed();
+            const bool paused = session.paused;
             handleEvent(*event, window, session, camera, renderer, frameClock);
+            if (revision != session.stateRevision() || selected != session.selected ||
+                speed != session.speed() || paused != session.paused) {
+                physics.cancel();
+                elapsed = 0;
+            }
         }
 
 
         if (!window.isOpen()) {
             break;
         }
+
+        const double physicsMs = physics.advance(session, elapsed);
 
         window.clear();
 

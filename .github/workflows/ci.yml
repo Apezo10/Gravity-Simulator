@@ -1,0 +1,48 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install build and graphics dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libx11-dev libxrandr-dev \
+            libxcursor-dev libxi-dev libudev-dev libgl1-mesa-dev \
+            libfreetype6-dev xvfb xauth
+
+      - name: Configure a fresh Release build
+        run: >-
+          cmake -S . -B build/ci -G Ninja
+          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          -DSFML_USE_SYSTEM_DEPS=ON
+
+      - name: Build application and tests
+        run: cmake --build build/ci --parallel 2
+
+      # Render-cache tests need an OpenGL context, even without a visible window.
+      - name: Run all tests with a virtual display
+        run: xvfb-run -a ctest --test-dir build/ci --output-on-failure --no-tests=error
+
+      - name: Show test log on failure
+        if: failure()
+        run: cat build/ci/Testing/Temporary/LastTest.log 2>/dev/null || true

@@ -7,23 +7,84 @@ On Windows, run `./run.ps1` to build and launch the Release version. The CMake
 presets use MinGW at `C:/msys64/ucrt64/bin/g++.exe` and the bundled Ninja.
 CMake downloads SFML and nlohmann/json on the first configure.
 
+Trajectory previews run on a background worker while paused or aiming. Changing
+the launch replaces the pending forecast; resuming cancels it. Paths appear as
+samples become available, and obsolete results are discarded. Live simulation
+physics also runs on a background worker. The window renders the last completed
+state while integration is in progress, so expensive encounters do not block
+pause, reset, camera controls, or closing the window. Pause, reset, load, launch,
+speed changes, and selection changes discard obsolete in-flight work. Saves use
+the visible, completed state. Catch-up is bounded to 250 ms of wall time; overloaded
+scenes run slower rather than building an unlimited backlog. The physics timing
+in the performance HUD reports completed worker batches, not UI polling time.
+
+The F4 accuracy HUD computes pairwise energy on a separate background worker.
+It displays the latest completed sample's simulation time and matching conservation
+baseline, refreshing at most twice per second without restarting unfinished scans.
+Reset, load, launch, merge, and hiding the HUD discard obsolete samples. While a
+replacement is pending, the HUD shows `Accuracy: calculating...`.
+
+## Integration accuracy
+
+The HUD warns when the adaptive integrator must take a step larger than its
+encounter criterion allows. This warning stays visible until reset or load,
+even if later steps are safe, because earlier integration error remains.
+Forecasts report the warning separately and do not change the live scene.
+
+Press **P** to toggle Standard (4096 substeps per update) and Fine (16384).
+Fine mode allows four times smaller minimum steps at potentially greater CPU
+cost; it does not guarantee accuracy for every scene. After a warning, enable
+Fine and press **R** to retry from the initial conditions, or **F9** to reload a
+known-good snapshot. Changing modes alone cannot repair previous error.
+If Fine also warns, use less extreme initial conditions. **Up/Down** changes
+playback speed only, so it cannot resolve this numerical limit. The integration
+mode is kept across reset/load as a session preference, not stored in snapshots.
+
 ## Saving experiments
 
-- **F5** saves the current bodies to `simulation.json` in the working directory,
-  replacing the previous snapshot after the new file has been written successfully.
-- **F9** loads that file, fits the camera to the scene, and pauses. Press **Space**
-  to continue. The loaded bodies become the new **R** reset point.
-- The HUD shows success or failure. A failed load leaves the current scene intact.
+- **F5** opens the save menu. Type a name and press Enter or click Save.
+  Names support 1-32 letters, numbers, spaces, hyphens, and underscores, with no
+  leading or trailing spaces. Selecting an existing name lets you overwrite it
+  after a second confirmation; Esc cancels that confirmation.
+- **F9** opens the load menu. Select a snapshot with the mouse or Up/Down, then
+  press Enter or click Load. Previous/Next browse pages of saved experiments.
+- Simulation time is held while either menu is open. Cancel resumes the prior
+  running/paused state. Loading fits the camera and pauses; Space continues.
+  The loaded bodies become the new **R** reset point. Opening a menu cancels an
+  asteroid still being aimed.
+- Named snapshots live in `saves/slot-<name>.json` under the working directory.
+  An existing `simulation.json` appears as **Legacy quick-save** in the menu.
+  Saving that entry creates a named copy and leaves the legacy file intact.
+- Failed saves/loads stay in the menu with an error. A failed load leaves the
+  current scene intact; a failed save does not replace the previous snapshot.
 
 Snapshots preserve full double precision for positions, velocities, mass, and
 radius, plus body names, colors, black hole flags, elapsed time, simulation speed,
 and launch properties. An asteroid still being aimed is excluded. Trails,
 selection, and conservation baselines restart when loading. Reset starts time at
 zero, using the loaded bodies. The versioned JSON format supports up to 10000
-bodies and 16 MiB per file. Copy or rename snapshots to keep multiple experiments;
-restore a snapshot to `simulation.json` before pressing F9.
+bodies and 16 MiB per file. Use distinct names to keep multiple experiments.
+
+Snapshots use the same body limits as custom setup: position within +/-1e20 m,
+velocity within +/-1e8 m/s, radius from 1e-3 to 1e15 m, and mass from 1e-12 to
+1e40 kg. Out-of-range snapshots are rejected without changing the scene. Saving
+a scene that has evolved beyond these limits fails without replacing the previous
+save.
 
 ## Checks
+
+GitHub Actions builds the application and runs all tests from a fresh checkout
+on every push and pull request. CI uses Ubuntu, system graphics dependencies,
+and a virtual display with software OpenGL for rendering tests. It does not
+reuse local CMake caches or generated dependency trees.
+
+Build outputs belong in `build/`, `build-*`, or `cmake-build-*` directories,
+which are ignored by Git. Personal preset overrides belong in the ignored
+`CMakeUserPresets.json`. The bundled Ninja in `.tools/` remains a tracked build
+tool required by the Windows presets.
+
+Historical standalone benchmark and collision probes are kept in `experiments/`;
+they are not part of the automated test suite.
 
 ```powershell
 cmake --preset release

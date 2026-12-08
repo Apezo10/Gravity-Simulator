@@ -201,6 +201,39 @@ void checkLargeSceneForces() {
     }
 }
 
+void checkAccuracyLimit() {
+    // Initial separation/speed asks for <= 0.2 s. Standard's 1800/4096
+    // minimum cannot meet it, whereas Fine's 1800/16384 minimum can.
+    const vector<Planet> bodies{Planet(0, 0, 0, 0, 0.001, 1),
+        Planet(4, 0, 1, 0, 0.001, 1)};
+    PlanetSystem standard, fine;
+    standard.setBodies(bodies);
+    fine.setBodies(bodies);
+    fine.setFineSteps(true);
+    require(!standard.accuracyLimitReached(), "Fresh system has an accuracy warning");
+    standard.update(PHYSICS_STEP_SECONDS);
+    fine.update(PHYSICS_STEP_SECONDS);
+    require(standard.accuracyLimitReached(), "Unresolved encounter was not reported");
+    require(!fine.accuracyLimitReached(), "Fine steps did not resolve the encounter criterion");
+    standard.update(0.001);
+    standard.setFineSteps(true);
+    require(standard.accuracyLimitReached(), "Safe step or mode change erased earlier accuracy loss");
+    auto copy = standard;
+    require(copy.accuracyLimitReached() && copy.usesFineSteps(), "Snapshot lost integration diagnostics");
+    standard.setBodies(bodies);
+    require(!standard.accuracyLimitReached() && standard.usesFineSteps(),
+        "Reset failed to clear warning or lost precision preference");
+
+    // Fine is bounded too; it must still report a more demanding encounter.
+    fine.setBodies({Planet(0, 0, 0, 0, 0.001, 1), Planet(0.4, 0, 1, 0, 0.001, 1)});
+    fine.update(PHYSICS_STEP_SECONDS);
+    require(fine.accuracyLimitReached(), "Fine mode silently exceeded its own limit");
+
+    auto normal = circularSystem();
+    normal.update(PHYSICS_STEP_SECONDS);
+    require(!normal.accuracyLimitReached(), "Ordinary orbit raised a false warning");
+}
+
 int main() {
 
 
@@ -209,6 +242,7 @@ int main() {
         checkCloseEncounters();
         checkExtremeGravityScales();
         checkLargeSceneForces();
+        checkAccuracyLimit();
 
         Planet body(0, 0, 2, -3, 1, 1);
         body.setAcceleration(4, -2);

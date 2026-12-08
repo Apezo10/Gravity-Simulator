@@ -1,8 +1,9 @@
 #include "renderer.hpp"
 #include "grid.hpp"
-#include "trajectory_preview.hpp"
+#include "async_trajectory_preview.hpp"
 #include "performance_stats.hpp"
 #include "body_markers.hpp"
+#include "async_accuracy.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -20,11 +21,7 @@ namespace {
         sf::Text text;
         sf::RectangleShape background;
         string contents;
-        sf::Clock accuracyRefresh;
-        AccuracyStats accuracy;
-        AccuracyStats displayedBaseline;
-        bool accuracyVisible = false;
-        double displayedCollisionLoss = 0;
+        AsyncAccuracy accuracyWorker;
 
     public:
         explicit StatusDisplay(const sf::Font& font) : text(font, "", 14) {
@@ -38,33 +35,45 @@ namespace {
         }
 
         void draw(sf::RenderWindow& window, const SimulationSession& session,
-            const PerformanceStats& performance) {
+            const PerformanceStats& performance, const string& previewError, bool previewLimited) {
             char row[320];
             snprintf(row, sizeof(row), "%s | %.2gx | Day %.2f | %zu bodies\n",
                 session.launch ? "Aiming" : (session.paused ? "Paused" : "Running"), session.speed(),
                 session.elapsedSeconds / 86400.0, session.system.getBodies().size());
             contents = row;
+            if (session.system.accuracyLimitReached()) {
+                contents += "WARNING: Accuracy limit reached; results may be unreliable.\n";
+                contents += session.system.usesFineSteps()
+                    ? "Fine steps also have a limit. Reset/load a less extreme scene.\n"
+                    : "Press P for fine steps, then R to restart or F9 to reload.\n";
+            }
+            if (previewLimited) contents += "WARNING: Forecast accuracy limit reached.\n";
+            contents += session.system.usesFineSteps()
+                ? "P: integration = Fine (up to 16384 substeps)\n"
+                : "P: integration = Standard (up to 4096 substeps)\n";
             contents += "Space: pause | Up/Down: speed | R: reset\n"
             "Shift-click: select | F: follow | Esc: deselect\n"
             "Left-drag: launch asteroid | Right-drag: pan | Wheel: zoom\n"
             "F3: performance | F4: accuracy | Home: fit all bodies\n"
-            "F5: save | F9: load simulation.json\n"
+            "F5: save experiment | F9: load experiment\n"
             "Q/E: mass /10 or x10 | Z/X: radius /2 or x2\n";
             snprintf(row, sizeof(row), "Next launch: %.3e kg | Radius: %.3e m\n",
                 session.asteroidMass(), session.asteroidRadius());
             contents += row;
 
             if (!session.fileStatus.empty()) contents += session.fileStatus + "\n";
+            if (!previewError.empty()) contents += "Forecast failed: " + previewError + "\n";
 
-            if (session.showAccuracy) {
-                if (!accuracyVisible || accuracyRefresh.getElapsedTime().asMilliseconds() >= 500) {
-                    accuracy = measureAccuracy(session.system.getBodies());
-                    displayedBaseline = session.getAccuracyBaseline();
-                    displayedCollisionLoss = session.system.getCollisionKineticLoss();
-                    accuracyRefresh.restart();
-                }
-                const auto& baseline = displayedBaseline;
+            accuracyWorker.update(session);
+            if (session.showAccuracy && !accuracyWorker.result())
+                contents += "Accuracy: calculating...\n";
+            if (session.showAccuracy && accuracyWorker.result()) {
+                const auto& result = *accuracyWorker.result();
+                const auto& accuracy = result.accuracy;
+                const auto& baseline = result.baseline;
                 contents += "Accuracy: since last reset, launch or merge\n";
+                snprintf(row, sizeof(row), "Sample: day %.2f\n", result.elapsedSeconds / 86400.0);
+                contents += row;
                 if (accuracy.energyDefined && baseline.energyDefined) {
                     const double drift = accuracy.energy - baseline.energy;
                     snprintf(row, sizeof(row), "Energy: %.3e J | Drift: %+.3e J\n", accuracy.energy, drift);
@@ -89,10 +98,9 @@ namespace {
                         contents += row;
                     }
                 } else contents += "Momentum drift: undefined for extreme bodies\n";
-                snprintf(row, sizeof(row), "Merge kinetic loss: %.3e J\n", displayedCollisionLoss);
+                snprintf(row, sizeof(row), "Merge kinetic loss: %.3e J\n", result.collisionLoss);
                 contents += row;
             }
-            accuracyVisible = session.showAccuracy;
 
             if (session.showPerformance) {
                 const auto& p = performance.average;
@@ -141,7 +149,7 @@ struct Renderer::Impl {
     StatusDisplay statusDisplay;
     PerformanceStats performance;
     BodyMarkers markers;
-    TrajectoryPreview preview;
+    AsyncTrajectoryPreview preview;
     vector<Planet> previewBodies;
     vector<vector<PredictedPoint>> retainedPreviewPaths;
     bool previewReady = false;
@@ -273,6 +281,7 @@ struct Renderer::Impl {
     void drawPreview(sf::RenderWindow& window, const SimulationSession& session,
         const Camera& camera) {
         if (!session.paused && !session.launch) {
+            if (previewReady) preview.cancel();
             previewReady = false;
             retainedPreviewPaths.clear();
             return;
@@ -455,7 +464,7 @@ struct Renderer::Impl {
         drawBodies(window, bodies, camera);
         drawSelection(window, session, camera);
         drawLaunch(window, session, camera);
-        statusDisplay.draw(window, session, performance);
+        statusDisplay.draw(window, session, performance, preview.error(), preview.accuracyLimitReached());
         // Include markers and HUD (including accuracy calculations), which
         // are absent from the component timers. Presentation and frame-cap
         // waiting happen in main, outside this render-submission measurement.

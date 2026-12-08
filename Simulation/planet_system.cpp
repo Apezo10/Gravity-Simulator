@@ -110,7 +110,8 @@ void PlanetSystem::mergePair(size_t first, size_t second,
     merges.emplace_back(first, second);
 }
 
-void PlanetSystem::mergeOverlaps(vector<pair<size_t, size_t>>& merges) {
+void PlanetSystem::mergeOverlaps(vector<pair<size_t, size_t>>& merges,
+    const SimulationCancellation& cancellation) {
 
     // Restart after each merge: the new radius can overlap an earlier body.
     bool merged;
@@ -129,7 +130,7 @@ void PlanetSystem::mergeOverlaps(vector<pair<size_t, size_t>>& merges) {
                 hypot(b.getX() - a.getX(), b.getY() - a.getY()) <= a.getRadius() + b.getRadius()) {
                 overlap = candidate;
             }
-        });
+        }, cancellation);
         if (overlap) {
             mergePair(overlap->first, overlap->second, merges);
             merged = true;
@@ -137,7 +138,8 @@ void PlanetSystem::mergeOverlaps(vector<pair<size_t, size_t>>& merges) {
     } while (merged);
 }
 
-void PlanetSystem::advancePositions(double dt, vector<pair<size_t, size_t>>& merges) {
+void PlanetSystem::advancePositions(double dt, vector<pair<size_t, size_t>>& merges,
+    const SimulationCancellation& cancellation) {
     while (true) {
         double nextTime = dt;
         optional<pair<size_t, size_t>> nextPair;
@@ -151,7 +153,7 @@ void PlanetSystem::advancePositions(double dt, vector<pair<size_t, size_t>>& mer
                     nextTime = *time;
                     nextPair = candidate;
                 }
-        });
+        }, cancellation);
 
         for (Planet& planet : planets) {
             planet.advancePosition(nextTime);
@@ -163,14 +165,14 @@ void PlanetSystem::advancePositions(double dt, vector<pair<size_t, size_t>>& mer
 
         // Merge the detected pair directly: rounding can leave a tiny contact gap.
         mergePair(nextPair->first, nextPair->second, merges);
-        mergeOverlaps(merges);
+        mergeOverlaps(merges, cancellation);
 
         // Continue the remaining drift with the merged body's momentum.
         dt -= nextTime;
     }
 }
 
-void PlanetSystem::calculateAccelerations() {
+void PlanetSystem::calculateAccelerations(const SimulationCancellation& cancellation) {
 
 
     for (Planet& planet : planets) {
@@ -180,9 +182,11 @@ void PlanetSystem::calculateAccelerations() {
 
     // Evaluate each pair once, applying gravity in opposite directions.
     for (size_t i = 0; i < planets.size(); ++i) {
+        cancellation.check();
 
 
         for (size_t j = i + 1; j < planets.size(); ++j) {
+            cancellation.checkEvery(j);
             Planet& a = planets[i];
             Planet& b = planets[j];
             const double dx = b.getX() - a.getX();
@@ -209,10 +213,12 @@ void PlanetSystem::calculateAccelerations() {
     accelerationsReady = true;
 }
 
-double PlanetSystem::encounterStepLimit() const {
+double PlanetSystem::encounterStepLimit(const SimulationCancellation& cancellation) const {
     double limit = numeric_limits<double>::infinity();
     for (size_t i = 0; i < planets.size(); ++i) {
+        cancellation.check();
         for (size_t j = i + 1; j < planets.size(); ++j) {
+            cancellation.checkEvery(j);
             const auto& a = planets[i];
             const auto& b = planets[j];
             const double distance = vectorLength(b.getX() - a.getX(), b.getY() - a.getY());
@@ -229,41 +235,48 @@ double PlanetSystem::encounterStepLimit() const {
     return limit;
 }
 
-vector<pair<size_t, size_t>> PlanetSystem::update(double dt) {
+vector<pair<size_t, size_t>> PlanetSystem::update(double dt,
+    const SimulationCancellation& cancellation) {
+    cancellation.check();
     vector<pair<size_t, size_t>> merges;
-    mergeOverlaps(merges);
+    mergeOverlaps(merges, cancellation);
     if (!(dt > 0) || !isfinite(dt)) {
         // Preserve zero-time overlap resolution without entering subdivision.
-        if (dt == 0) updateStep(0, merges);
+        if (dt == 0) updateStep(0, merges, cancellation);
         return merges;
     }
 
     // Dyadic subdivisions sum to the original interval, keeping the external
     // simulation clock and trail sampling unchanged. Bound pathological work
-    // to 4096 substeps per update, including inside trajectory forecasts.
-    constexpr int maxSubsteps = 4096;
+    // to 4096 (or 16384 in fine mode) substeps, including in forecasts.
+    const int maxSubsteps = fineSteps ? 16384 : 4096;
     const double minimumStep = dt / maxSubsteps;
     double remaining = dt;
     while (remaining > 0) {
-        mergeOverlaps(merges);
-        const double limit = encounterStepLimit();
+        cancellation.check();
+        mergeOverlaps(merges, cancellation);
+        const double limit = encounterStepLimit(cancellation);
         double step = dt;
         while (step > minimumStep && (step > limit || step > remaining)) {
             step *= 0.5;
         }
         step = min(step, remaining);
-        updateStep(step, merges);
+        // Reaching the work cap is only a warning if the chosen step actually
+        // exceeds the encounter criterion. Preserve it across subsequent steps.
+        if (step > limit) accuracyLimited = true;
+        updateStep(step, merges, cancellation);
         remaining -= step;
     }
     return merges;
 }
 
-void PlanetSystem::updateStep(double dt, vector<pair<size_t, size_t>>& merges) {
-    mergeOverlaps(merges);
+void PlanetSystem::updateStep(double dt, vector<pair<size_t, size_t>>& merges,
+    const SimulationCancellation& cancellation) {
+    mergeOverlaps(merges, cancellation);
 
     // The previous step already calculated gravity at these positions.
     if (!accelerationsReady) {
-        calculateAccelerations();
+        calculateAccelerations(cancellation);
     }
 
 
@@ -275,12 +288,12 @@ void PlanetSystem::updateStep(double dt, vector<pair<size_t, size_t>>& merges) {
 
     accelerationsReady = false;
 
-    advancePositions(dt, merges);
+    advancePositions(dt, merges, cancellation);
 
     // Merge before recalculating gravity to avoid forces inside overlapping bodies.
     // Mass-weighted half-step velocities preserve momentum across each merge.
-    mergeOverlaps(merges);
-    calculateAccelerations();
+    mergeOverlaps(merges, cancellation);
+    calculateAccelerations(cancellation);
 
 
     for (Planet& planet : planets) {

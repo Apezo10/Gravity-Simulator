@@ -27,7 +27,8 @@ public:
 
     std::vector<std::vector<PredictedPoint>> paths;
 
-    void begin(const PlanetSystem& system) {
+    void begin(const PlanetSystem& system, const SimulationCancellation& cancellation = {}) {
+        cancellation.check();
         // Forecast a copy so positions, velocities, and collisions stay untouched.
         forecast = system;
         completedSteps = 0;
@@ -40,11 +41,13 @@ public:
         pathOwners.resize(paths.size());
         nextOwner.resize(paths.size());
         for (std::size_t i = 0; i < paths.size(); ++i) {
+            cancellation.checkEvery(i);
             pathOwners[i] = {i, i};
             nextOwner[i] = paths.size();
         }
 
         for (auto& path : paths) {
+            cancellation.check();
             path.clear();
             path.reserve(steps / sampleEvery);
         }
@@ -54,13 +57,15 @@ public:
         return complete;
     }
 
+    bool accuracyLimitReached() const { return forecast.accuracyLimitReached(); }
+
     bool hasSamples() const {
         for (const auto& path : paths) if (!path.empty()) return true;
         return false;
     }
 
     void advance(std::chrono::microseconds budget = std::chrono::milliseconds(2),
-        int maxSteps = steps) {
+        int maxSteps = steps, const SimulationCancellation& cancellation = {}) {
         const auto deadline = std::chrono::steady_clock::now() + budget;
 
         // Yield between physics steps so input and rendering can continue.
@@ -72,7 +77,7 @@ public:
 
             // Replay merge events in order: each event uses the indices at
             // that point in the update, including multiple chained merges.
-            for (const auto& [survivor, removed] : forecast.update(PHYSICS_STEP_SECONDS)) {
+            for (const auto& [survivor, removed] : forecast.update(PHYSICS_STEP_SECONDS, cancellation)) {
                 auto& owners = pathOwners[survivor];
                 nextOwner[owners.last] = pathOwners[removed].first;
                 owners.last = pathOwners[removed].last;
