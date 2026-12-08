@@ -34,12 +34,14 @@ class SimulationSession {
     double launchMass = 1.0e12;
     double launchRadius = 1000.0;
 
-    void applyMerge(std::size_t survivorIndex, std::size_t removedIndex) {
+    void applyTrailMerge(std::size_t survivorIndex, std::size_t removedIndex) {
         trails[survivorIndex] = OrbitTrail{
         };
         trails.erase(trails.begin() + removedIndex);
+    }
 
-
+    static void remapSelection(std::optional<std::size_t>& selected,
+        std::size_t survivorIndex, std::size_t removedIndex) {
         if (!selected) {
             return;
         }
@@ -53,38 +55,78 @@ class SimulationSession {
         }
     }
 
-    void step(double seconds, const SimulationCancellation& cancellation) {
-        ++revision;
-
-
-        const auto merges = system.update(seconds, cancellation);
-        for (const auto& [survivorIndex, removedIndex] : merges) {
-            applyMerge(survivorIndex, removedIndex);
-        }
-        // A merge changes both kinetic and point-mass potential energy.
-        // Start a new conservation interval rather than label that jump drift.
-        if (!merges.empty()) {
-            accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
-            ++conservationInterval;
-        }
-
-        elapsedSeconds += seconds;
-        ++stepsSinceTrailSample;
-
-
-        // Sample trails in physics time so rendering speed cannot change them.
-        if (stepsSinceTrailSample == 4) {
-
-
-            for (std::size_t i = 0; i < trails.size(); ++i) {
-                trails[i].add(system.getBodies()[i]);
+    // Both synchronous and worker advances use the same integration and sample
+    // schedule. Only the destination of merge/sample events differs.
+    template <typename State, typename Merge, typename Sample>
+    static void advancePhysics(State& state, std::int64_t microseconds,
+        const SimulationCancellation& cancellation, Merge merged, Sample sampled) {
+        state.timing.advance(microseconds, [&](double seconds) {
+            cancellation.check();
+            ++state.revision;
+            const auto merges = state.system.update(seconds, cancellation);
+            for (const auto& [survivorIndex, removedIndex] : merges) {
+                remapSelection(state.selected, survivorIndex, removedIndex);
+                merged(survivorIndex, removedIndex);
             }
-
-            stepsSinceTrailSample = 0;
-        }
+            // A merge starts a new conservation interval, without a pair scan.
+            if (!merges.empty()) {
+                state.accuracyBaseline = std::make_shared<const std::vector<Planet>>(state.system.getBodies());
+                ++state.conservationInterval;
+            }
+            state.elapsedSeconds += seconds;
+            ++state.stepsSinceTrailSample;
+            if (state.stepsSinceTrailSample == 4) {
+                sampled(state.system.getBodies());
+                state.stepsSinceTrailSample = 0;
+            }
+        }, state.speedQuarters);
     }
 
 public:
+    // A worker owns only integration state and the new trail events produced
+    // by its batch. Existing trails, reset bodies and UI state stay on the UI.
+    class Advance {
+        friend class SimulationSession;
+        PlanetSystem system;
+        SimulationTiming timing;
+        int stepsSinceTrailSample;
+        std::uint64_t revision;
+        std::shared_ptr<const std::vector<Planet>> accuracyBaseline;
+        std::uint64_t conservationInterval;
+        int speedQuarters;
+        double elapsedSeconds;
+        std::optional<std::size_t> selected;
+        struct TrailUpdate {
+            bool isMerge = false;
+            std::size_t survivor = 0, removed = 0;
+            std::vector<WorldPoint> points;
+        };
+        std::vector<TrailUpdate> trailUpdates;
+
+        explicit Advance(const SimulationSession& source)
+            : system(source.system), timing(source.timing),
+              stepsSinceTrailSample(source.stepsSinceTrailSample), revision(source.revision),
+              accuracyBaseline(source.accuracyBaseline), conservationInterval(source.conservationInterval),
+              speedQuarters(source.speedQuarters), elapsedSeconds(source.elapsedSeconds),
+              selected(source.selected) {}
+
+    public:
+        void advance(std::int64_t microseconds, const SimulationCancellation& cancellation = {}) {
+            advancePhysics(*this, microseconds, cancellation,
+                [this](std::size_t survivor, std::size_t removed) {
+                    trailUpdates.push_back({true, survivor, removed, {}});
+                },
+                [this](const std::vector<Planet>& bodies) {
+                    TrailUpdate update;
+                    update.points.reserve(bodies.size());
+                    for (const auto& body : bodies) {
+                        update.points.push_back({body.getX(), body.getY()});
+                    }
+                    trailUpdates.push_back(std::move(update));
+                });
+        }
+    };
+
     PlanetSystem system;
     std::vector<OrbitTrail> trails;
     bool paused = false;
@@ -217,10 +259,39 @@ public:
         cancelLaunch();
     }
 
-    // Commit only integration state; UI preferences and save status remain local.
-    void acceptAdvance(SimulationSession&& completed) {
+    Advance captureAdvance() const { return Advance(*this); }
+
+    // Replay events in physics order: a merge must clear/remap its trails
+    // between the samples before and after contact. No old history is copied.
+    // The caller must first reject obsolete results (reset/load/launch/etc.).
+    void acceptAdvance(Advance&& completed) {
+        const bool hasMerges = std::any_of(completed.trailUpdates.begin(), completed.trailUpdates.end(),
+            [](const auto& update) { return update.isMerge; });
+        std::vector<std::size_t> survivors;
+        if (hasMerges) {
+            survivors.reserve(trails.size());
+            for (std::size_t i = 0; i < trails.size(); ++i) survivors.push_back(i);
+        }
+        for (const auto& update : completed.trailUpdates) {
+            if (update.isMerge) {
+                trails[survivors[update.survivor]] = OrbitTrail{};
+                survivors.erase(survivors.begin() + update.removed);
+            } else {
+                for (std::size_t i = 0; i < update.points.size(); ++i) {
+                    trails[hasMerges ? survivors[i] : i].addPoint(update.points[i]);
+                }
+            }
+        }
+        // Shift only small indices during replay, then compact each surviving
+        // history at most once. Dense merges must not repeatedly move 16 KiB
+        // trail buffers on the UI thread. Erasure preserves survivor order.
+        if (hasMerges) {
+            for (std::size_t i = 0; i < survivors.size(); ++i) {
+                if (i != survivors[i]) trails[i] = std::move(trails[survivors[i]]);
+            }
+            trails.resize(survivors.size());
+        }
         system = std::move(completed.system);
-        trails = std::move(completed.trails);
         timing = completed.timing;
         stepsSinceTrailSample = completed.stepsSinceTrailSample;
         revision = completed.revision;
@@ -238,9 +309,14 @@ public:
             return;
         }
 
-        timing.advance(microseconds, [this, &cancellation](double seconds) {
-                cancellation.check();
-                step(seconds, cancellation);
-            }, speedQuarters);
+        advancePhysics(*this, microseconds, cancellation,
+            [this](std::size_t survivor, std::size_t removed) {
+                applyTrailMerge(survivor, removed);
+            },
+            [this](const std::vector<Planet>& bodies) {
+                for (std::size_t i = 0; i < bodies.size(); ++i) {
+                    trails[i].add(bodies[i]);
+                }
+            });
     }
 };

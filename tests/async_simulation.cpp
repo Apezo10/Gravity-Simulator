@@ -62,6 +62,76 @@ int main() {
             }
         }
 
+        // Preserve full, wrapped histories in place, including the partial
+        // sample interval and ring wrap during a maximum-speed catch-up batch.
+        PlanetSystem inertial;
+        inertial.setBodies({Planet(7, 0, 2, 0, 1, 1)});
+        SimulationSession history(inertial);
+        for (std::size_t i = 0; i < OrbitTrail::capacity * 2 - 2; ++i) {
+            history.trails[0].addPoint({-static_cast<double>(i), 123});
+        }
+        history.advance(50000); // Three steps toward the next trail sample.
+        history.faster();
+        history.faster();
+        auto historyReference = history;
+        auto* const historyStorage = history.trails.data();
+        AsyncSimulation historyWorker;
+        historyReference.advance(250000);
+        historyWorker.advance(history, 250000);
+        finish(historyWorker, history);
+        equal(history, historyReference);
+        require(history.trails.data() == historyStorage,
+            "Worker replaced existing trail storage instead of appending samples");
+        historyReference.advance(1); // No physics step or trail event is due.
+        historyWorker.advance(history, 1);
+        finish(historyWorker, history);
+        equal(history, historyReference);
+        require(history.trails.data() == historyStorage, "Empty batch replaced trail storage");
+
+        // Both collisions occur between trail samples, with samples before,
+        // between and after them. The spectator's history must remain intact
+        // while the survivor is cleared twice and selection follows each merge.
+        PlanetSystem staged;
+        staged.setBodies({Planet(0, 0, 0, 0, 1, 1), Planet(8000, 0, -1, 0, 1, 1),
+            Planet(24000, 0, -1, 0, 1, 1), Planet(1e12, 0, 0, 0, 1, 1)});
+        SimulationSession stagedActual(staged);
+        stagedActual.selected = 2;
+        for (auto& trail : stagedActual.trails) {
+            trail.addPoint({-12345, 6789});
+            trail.addPoint({-54321, 9876});
+        }
+        stagedActual.faster();
+        stagedActual.faster();
+        auto stagedReference = stagedActual;
+        stagedReference.advance(250000);
+        historyWorker.advance(stagedActual, 250000);
+        finish(historyWorker, stagedActual);
+        equal(stagedActual, stagedReference);
+        require(stagedActual.system.getBodies().size() == 2 && stagedActual.selected == 0 &&
+            stagedActual.trails[0].count == 10 && stagedActual.trails[1].count == 18,
+            "Staged merges did not preserve sample/event order and spectator history");
+
+        // Compact many removals between two unaffected bodies. Different trail
+        // contents catch an incorrect mapping or overwriting a later survivor.
+        std::vector<Planet> denseBodies{Planet(-1e12, 0, 0, 0, 1, 1)};
+        for (int i = 0; i < 64; ++i) denseBodies.emplace_back(0, 0, 0, 0, 1, 1);
+        denseBodies.emplace_back(1e12, 0, 0, 0, 1, 1);
+        PlanetSystem denseSystem;
+        denseSystem.setBodies(std::move(denseBodies));
+        SimulationSession dense(denseSystem);
+        dense.selected = dense.trails.size() - 1;
+        for (std::size_t i = 0; i < dense.trails.size(); ++i) {
+            dense.trails[i].addPoint({static_cast<double>(i), -123});
+        }
+        auto denseReference = dense;
+        denseReference.advance(100000);
+        historyWorker.advance(dense, 100000);
+        finish(historyWorker, dense);
+        equal(dense, denseReference);
+        require(dense.trails.size() == 3 && dense.selected == 2 &&
+            dense.trails[0].points[1].x == 0 && dense.trails[2].points[1].x == 65,
+            "Dense merge compaction lost unaffected trails or selection");
+
         PlanetSystem chain;
         chain.setBodies({Planet(0, 0, 0, 0, 1, 1), Planet(0, 0, 0, 0, 1, 1),
             Planet(1e12, 0, 0, 0, 1, 1)});
@@ -121,6 +191,8 @@ int main() {
         PlanetSystem heavy;
         heavy.setBodies(std::move(bodies));
         SimulationSession live(heavy);
+        live.trails[0].addPoint({-123, 456});
+        const auto cancelledTrail = live.trails[0];
         const auto start = Clock::now();
         worker.advance(live, 250000);
         for (int i = 0; i < 100; ++i) worker.advance(live, 0);
@@ -130,6 +202,9 @@ int main() {
         worker.advance(live, 30000000);
         require(!worker.busy() && live.elapsedSeconds == 0 && live.system.getBodies().size() == 1026,
             "Pause committed a partial or obsolete integration");
+        require(live.trails[0].count == cancelledTrail.count && live.trails[0].next == cancelledTrail.next &&
+            live.trails[0].points[1].x == -123 && live.trails[0].points[1].y == 456,
+            "Cancelled batch changed visible trail history");
 
         // Replacing a cancelled heavy scene must not wait for the old batch.
         live.restore(simple.getBodies(), 42, 4, 1e12, 1000);
@@ -143,7 +218,7 @@ int main() {
         // speed and selection changes, not just cancellation during integration.
         for (int action = 0; action < 6; ++action) {
             SimulationSession changed(simple);
-            worker.advance(changed, 20000);
+            worker.advance(changed, 100000); // Includes a new trail sample.
             std::this_thread::sleep_for(10ms);
             if (action == 0) changed.reset();
             if (action == 1) changed.restore(simple.getBodies(), 99, 4, 1e12, 1000);
@@ -151,9 +226,13 @@ int main() {
             if (action == 3) changed.faster();
             if (action == 4) changed.selected = 0;
             if (action == 5) changed.toggleFineSteps();
+            const auto trailCount = changed.trails[0].count;
+            const auto trailNext = changed.trails[0].next;
             worker.advance(changed, 0);
             require(!worker.busy() && changed.elapsedSeconds == (action == 1 ? 99 : 0),
                 "Obsolete completed result survived a control change");
+            require(changed.trails[0].count == trailCount && changed.trails[0].next == trailNext,
+                "Obsolete completed result appended stale trail samples");
         }
 
         // Rapid replacements stay bounded; only the newest request may commit.

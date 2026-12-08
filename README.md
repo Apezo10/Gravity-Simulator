@@ -18,6 +18,12 @@ the visible, completed state. Catch-up is bounded to 250 ms of wall time; overlo
 scenes run slower rather than building an unlimited backlog. The physics timing
 in the performance HUD reports completed worker batches, not UI polling time.
 
+Live physics requests copy integration state without copying existing orbit
+trails, reset bodies, or UI settings. Workers return only new trail samples and
+merge events, which are applied in physics order after the result is accepted.
+Cancelled batches leave visible trail history intact, and trail sampling stays
+tied to simulation time, including when a batch contains several merges.
+
 The F4 accuracy HUD computes pairwise energy on a separate background worker.
 It displays the latest completed sample's simulation time and matching conservation
 baseline, refreshing at most twice per second without restarting unfinished scans.

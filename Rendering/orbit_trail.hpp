@@ -13,8 +13,10 @@ struct OrbitTrail {
     };
     std::size_t next = 0, count = 0;
     void add(const Planet& body) {
-        points[next] = {
-            body.getX(), body.getY()};
+        addPoint({body.getX(), body.getY()});
+    }
+    void addPoint(WorldPoint point) {
+        points[next] = point;
         next = (next + 1) % capacity;
 
 

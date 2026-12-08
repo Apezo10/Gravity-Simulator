@@ -11,7 +11,7 @@
 // time instead of building an unbounded queue of simulation work.
 class AsyncSimulation {
     struct Request {
-        SimulationSession session;
+        SimulationSession::Advance integration;
         const std::uint64_t revision;
         const double speed;
         const std::optional<std::size_t> selected;
@@ -21,7 +21,7 @@ class AsyncSimulation {
         std::string error;
 
         Request(const SimulationSession& source, std::int64_t elapsed)
-            : session(source), revision(source.stateRevision()), speed(source.speed()),
+            : integration(source.captureAdvance()), revision(source.stateRevision()), speed(source.speed()),
               selected(source.selected), microseconds(elapsed) {}
 
         bool matches(const SimulationSession& visible) const {
@@ -52,7 +52,7 @@ class AsyncSimulation {
             try {
                 const SimulationCancellation cancellation{&request->cancelled};
                 cancellation.check();
-                request->session.advance(request->microseconds, cancellation);
+                request->integration.advance(request->microseconds, cancellation);
                 cancellation.check();
             } catch (const SimulationCancelled&) {
                 continue; // Partial integrations are never visible or resumed.
@@ -126,7 +126,7 @@ public:
                 pendingTicks = 0;
                 return physicsMs;
             }
-            session.acceptAdvance(std::move(result->session));
+            session.acceptAdvance(std::move(result->integration));
         }
         if (!current && pendingTicks > 0) {
             auto request = std::make_shared<Request>(session, pendingTicks);
