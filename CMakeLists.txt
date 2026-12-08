@@ -39,6 +39,10 @@ target_compile_definitions(vectors PRIVATE SIM_FONT_PATH="${CMAKE_CURRENT_SOURCE
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(render_geometry_tests tests/render_geometry.cpp)
+    target_link_libraries(render_geometry_tests PRIVATE simulation SFML::Graphics)
+    add_test(NAME render_geometry COMMAND render_geometry_tests)
+    set_tests_properties(render_geometry PROPERTIES TIMEOUT 30)
     add_executable(save_slots_tests tests/save_slots.cpp)
     target_link_libraries(save_slots_tests PRIVATE simulation_save)
     add_test(NAME save_slots COMMAND save_slots_tests)

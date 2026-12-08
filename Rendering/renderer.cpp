@@ -3,6 +3,8 @@
 #include "async_trajectory_preview.hpp"
 #include "performance_stats.hpp"
 #include "body_markers.hpp"
+#include "body_marker_batch.hpp"
+#include "trail_batch.hpp"
 #include "async_accuracy.hpp"
 #include <algorithm>
 #include <cmath>
@@ -170,9 +172,8 @@ struct Renderer::Impl {
         return points;
     }();
 
-    vector<sf::Vertex> trailVertices = vector<sf::Vertex>((OrbitTrail::capacity + 1) * 2);
-    array<sf::Vertex, 14> trailCapVertices{
-    };
+    TrailBatch trailBatch;
+    BodyMarkerBatch bodyBatch;
     explicit Impl(const sf::Font& font) : statusDisplay(font) {}
     void drawGrid(sf::RenderWindow& window, const vector<Planet>& bodies, const Camera& camera) {
 
@@ -187,95 +188,8 @@ struct Renderer::Impl {
     }
 
     void drawTrails(sf::RenderWindow& window, const vector<Planet>& bodies,
-        const vector<OrbitTrail>& trails, const Camera& camera) {
-
-
-        // Draw each body's fading, full-width orbit ribbon.
-        for (size_t i = 0; i < trails.size(); ++i) {
-            const OrbitTrail& trail = trails[i];
-            const Planet& body = bodies[i];
-            sf::Color color = body.isBlackHole() ? sf::Color(180, 120, 255) : toColor(body.getColor());
-
-            // Dim the trail's RGB values as well as its alpha, leaving the body bright.
-            color.r = static_cast<unsigned char>(color.r * 0.55f);
-            color.g = static_cast<unsigned char>(color.g * 0.55f);
-            color.b = static_cast<unsigned char>(color.b * 0.55f);
-
-            size_t oldest = (trail.next + OrbitTrail::capacity - trail.count) % OrbitTrail::capacity;
-            float radius = displayRadius(body);
-
-            sf::Vector2f previousPoint;
-
-
-            for (size_t j = 0; j <= trail.count; ++j) {
-                auto point = j == trail.count ? camera.toScreen(body.getX(), body.getY())
-                : camera.toScreen(trail.points[(oldest + j) % OrbitTrail::capacity].x,
-                    trail.points[(oldest + j) % OrbitTrail::capacity].y);
-
-                // Measure direction between center points, not the ribbon's edges.
-                auto before = j == 0 ? point : previousPoint;
-                auto direction = point - before;
-                previousPoint = point;
-
-                float length = hypot(direction.x, direction.y);
-
-                sf::Vector2f normal(0, radius);
-
-
-                if (length > 0.001f) {
-                    normal = {
-                        -direction.y * radius / length, direction.x * radius / length};
-                }
-
-                float opacity = 160.0f * (1.0f - static_cast<float>(trail.count - j) / OrbitTrail::capacity);
-
-                color.a = static_cast<unsigned char>(max(0.0f, opacity));
-                trailVertices[2 * j] = sf::Vertex{
-                    point + normal, color};
-                trailVertices[2 * j + 1] = sf::Vertex{
-                    point - normal, color};
-            }
-
-
-            if (trail.count > 0) {
-                window.draw(trailVertices.data(), (trail.count + 1) * 2, sf::PrimitiveType::TriangleStrip);
-            }
-
-
-            // Round the oldest end with a half-circle matching the ribbon diameter.
-            if (trail.count > 1) {
-                auto first = camera.toScreen(trail.points[oldest].x, trail.points[oldest].y);
-                auto second = camera.toScreen(trail.points[(oldest + 1) % OrbitTrail::capacity].x,
-                    trail.points[(oldest + 1) % OrbitTrail::capacity].y);
-                auto tangent = second - first;
-                float length = hypot(tangent.x, tangent.y);
-
-
-                if (length > 0.001f) {
-                    tangent /= length;
-
-                    // The oldest end is faint, like the ribbon behind it.
-                    color.a = 30;
-
-                    trailCapVertices[0] = sf::Vertex{
-                        first, color};
-                    constexpr int segments = 12;
-
-
-                    for (int segment = 0; segment <= segments; ++segment) {
-                        float angle = atan2(tangent.y, tangent.x) + 0.5f * 3.14159265f
-                        + 3.14159265f * segment / segments;
-                        sf::Vector2f edge(first.x + radius * cos(angle),
-                            first.y + radius * sin(angle));
-                        trailCapVertices[segment + 1] = sf::Vertex{
-                            edge, color};
-                    }
-
-                    window.draw(trailCapVertices.data(), segments + 2, sf::PrimitiveType::TriangleFan);
-                }
-            }
-        }
-
+        const vector<OrbitTrail>& trails, const Camera& camera, std::uint64_t revision) {
+        trailBatch.draw(window, bodies, trails, camera, revision);
     }
 
     void drawPreview(sf::RenderWindow& window, const SimulationSession& session,
@@ -415,25 +329,8 @@ struct Renderer::Impl {
     }
 
     void drawBodies(sf::RenderWindow& window, const vector<Planet>& bodies, const Camera& camera) {
-
-
-        for (const Planet& body : bodies) {
-
-            // Fixed pixel radii keep small bodies visible without changing physics.
-            auto& planet = markers.body(body);
-            auto position = camera.toScreen(body.getX(), body.getY());
-
-            planet.setFillColor(toColor(body.getColor()));
-
-            // Outline makes the black marker visible against the black background.
-            planet.setOutlineColor(sf::Color(180, 120, 255));
-
-            planet.setPosition(position);
-
-            window.draw(planet);
-        }
-
-
+        bodyBatch.build(bodies, camera);
+        bodyBatch.draw(window);
     }
 
     void drawSelection(sf::RenderWindow& window, const SimulationSession& session, const Camera& camera) {
@@ -459,7 +356,9 @@ struct Renderer::Impl {
         sample.frameMs = frameMs;
         sample.physicsMs = physicsMs;
         sample.gridMs = measureMilliseconds([&] { drawGrid(window, bodies, camera); });
-        sample.trailsMs = measureMilliseconds([&] { drawTrails(window, bodies, session.trails, camera); });
+        sample.trailsMs = measureMilliseconds([&] {
+            drawTrails(window, bodies, session.trails, camera, session.stateRevision());
+        });
         sample.previewMs = measureMilliseconds([&] { drawPreview(window, session, camera); });
         drawBodies(window, bodies, camera);
         drawSelection(window, session, camera);

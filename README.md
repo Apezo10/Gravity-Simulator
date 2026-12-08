@@ -24,6 +24,16 @@ merge events, which are applied in physics order after the result is accepted.
 Cancelled batches leave visible trail history intact, and trail sampling stays
 tied to simulation time, including when a batch contains several merges.
 
+Trail rendering simplifies the projected path within half a screen pixel while
+keeping its fade within one alpha level. It preserves sharp turns and end
+tangents, clips against a radius-padded viewport, and keeps visible crossings
+even when the body and both segment endpoints are off-screen. Physics and
+stored trail samples are unchanged. Body markers use one batched draw with the
+same polygon sizes, overlap order, colors, and black-hole outlines.
+Unchanged simulation frames reuse a combined trail mesh; camera edits refresh it
+immediately. The mesh cache holds at most one million vertices (about 20 MB),
+with streaming draws for larger scenes so cache memory remains bounded.
+
 The F4 accuracy HUD computes pairwise energy on a separate background worker.
 It displays the latest completed sample's simulation time and matching conservation
 baseline, refreshing at most twice per second without restarting unfinished scans.
