@@ -39,7 +39,8 @@ void equal(const SimulationSession& actual, const SimulationSession& expected) {
             require(at.points[j].x == bt.points[j].x && at.points[j].y == bt.points[j].y,
                 "Trail samples changed");
     }
-    require(actual.getAccuracyBaseline().energy == expected.getAccuracyBaseline().energy &&
+    require(measureAccuracy(*actual.getAccuracyBaselineBodies()).energy ==
+            measureAccuracy(*expected.getAccuracyBaselineBodies()).energy &&
         actual.system.getCollisionKineticLoss() == expected.system.getCollisionKineticLoss(),
         "Worker lost conservation diagnostics");
 }

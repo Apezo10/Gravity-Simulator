@@ -24,6 +24,13 @@ baseline, refreshing at most twice per second without restarting unfinished scan
 Reset, load, launch, merge, and hiding the HUD discard obsolete samples. While a
 replacement is pending, the HUD shows `Accuracy: calculating...`.
 
+Reset, load, and asteroid launch capture an immutable copy of the bodies for the
+new conservation baseline without scanning body pairs on the UI thread. The
+accuracy worker measures that original state when the HUD is shown and reuses
+the result throughout the conservation interval. Physics can advance while the
+HUD is hidden without changing the baseline; hidden HUDs perform no accuracy
+pair scans. Merges capture a new baseline in the same way.
+
 ## Integration accuracy
 
 The HUD warns when the adaptive integrator must take a step larger than its

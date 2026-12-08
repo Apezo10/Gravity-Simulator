@@ -222,13 +222,13 @@ int main() {
         diagnostics.advance(20000);
         require(diagnostics.system.getCollisionKineticLoss() == 8,
             "Inelastic collision kinetic loss incorrect");
-        require(diagnostics.getAccuracyBaseline().energy == measureAccuracy(diagnostics.system.getBodies()).energy,
+        require(measureAccuracy(*diagnostics.getAccuracyBaselineBodies()).energy == measureAccuracy(diagnostics.system.getBodies()).energy,
             "Merge energy jump was counted as numerical drift");
         diagnostics.addAsteroid(1e12, 0, 100, 0);
-        require(diagnostics.getAccuracyBaseline().energy == measureAccuracy(diagnostics.system.getBodies()).energy,
+        require(measureAccuracy(*diagnostics.getAccuracyBaselineBodies()).energy == measureAccuracy(diagnostics.system.getBodies()).energy,
             "Launch energy was counted as numerical drift");
         require(measureMomentumDrift(measureAccuracy(diagnostics.system.getBodies()),
-            diagnostics.getAccuracyBaseline()).magnitude == 0,
+            measureAccuracy(*diagnostics.getAccuracyBaselineBodies())).magnitude == 0,
             "Launch momentum was counted as numerical drift");
         diagnostics.reset();
         require(diagnostics.system.getCollisionKineticLoss() == 0,

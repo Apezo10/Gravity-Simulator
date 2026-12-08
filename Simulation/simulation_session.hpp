@@ -3,6 +3,7 @@
 #include "orbit_trail.hpp"
 #include "simulation_timing.hpp"
 #include <optional>
+#include <memory>
 #include "accuracy_stats.hpp"
 
 struct AsteroidLaunch {
@@ -22,7 +23,10 @@ class SimulationSession {
     SimulationTiming timing;
     int stepsSinceTrailSample = 0;
     std::uint64_t revision = 0;
-    AccuracyStats accuracyBaseline;
+    // Freeze the start of each conservation interval without scanning pairs.
+    // Copies sent to workers share this immutable snapshot, even after physics
+    // advances or the UI resets/launches again.
+    std::shared_ptr<const std::vector<Planet>> accuracyBaseline;
     std::uint64_t conservationInterval = 0;
 
     // Integer quarter-speed units represent 0.25x through 4x exactly.
@@ -60,7 +64,7 @@ class SimulationSession {
         // A merge changes both kinetic and point-mass potential energy.
         // Start a new conservation interval rather than label that jump drift.
         if (!merges.empty()) {
-            accuracyBaseline = measureAccuracy(system.getBodies(), cancellation);
+            accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
             ++conservationInterval;
         }
 
@@ -111,7 +115,9 @@ public:
         return speedQuarters / 4.0;
     }
     std::uint64_t accuracyInterval() const { return conservationInterval; }
-    const AccuracyStats& getAccuracyBaseline() const { return accuracyBaseline; }
+    const std::shared_ptr<const std::vector<Planet>>& getAccuracyBaselineBodies() const {
+        return accuracyBaseline;
+    }
 
     std::uint64_t stateRevision() const {
         return revision;
@@ -153,7 +159,7 @@ public:
         ++revision;
         launch.reset();
         system.setBodies(initialBodies);
-        accuracyBaseline = measureAccuracy(system.getBodies());
+        accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
         ++conservationInterval;
         timing = SimulationTiming{
         };
@@ -175,7 +181,7 @@ public:
     void addAsteroid(double x, double y, double vx = 0, double vy = 0) {
         ++revision;
         system.addAsteroid(x, y, vx, vy, launchRadius, launchMass);
-        accuracyBaseline = measureAccuracy(system.getBodies());
+        accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
         ++conservationInterval;
         trails.emplace_back();
         trails.back().add(system.getBodies().back());
@@ -204,7 +210,7 @@ public:
         if (!launch) return;
 
         launch->addTo(system);
-        accuracyBaseline = measureAccuracy(system.getBodies());
+        accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
         ++conservationInterval;
         trails.emplace_back();
         trails.back().add(system.getBodies().back());

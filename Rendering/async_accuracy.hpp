@@ -19,11 +19,11 @@ public:
 private:
     struct Request {
         std::vector<Planet> bodies;
+        std::shared_ptr<const std::vector<Planet>> baselineBodies;
         Result result;
         std::atomic<bool> cancelled{false};
         explicit Request(const SimulationSession& session)
-            : bodies(session.system.getBodies()) {
-            result.baseline = session.getAccuracyBaseline();
+            : bodies(session.system.getBodies()), baselineBodies(session.getAccuracyBaselineBodies()) {
             result.collisionLoss = session.system.getCollisionKineticLoss();
             result.elapsedSeconds = session.elapsedSeconds;
             result.revision = session.stateRevision();
@@ -39,6 +39,8 @@ private:
     std::thread worker;
 
     void run() {
+        std::shared_ptr<const std::vector<Planet>> cachedBaselineBodies;
+        AccuracyStats cachedBaseline;
         for (;;) {
             std::shared_ptr<Request> request;
             {
@@ -48,8 +50,18 @@ private:
                 request = std::move(pending);
             }
             try {
-                request->result.accuracy = measureAccuracy(request->bodies,
-                    SimulationCancellation{&request->cancelled});
+                const SimulationCancellation cancellation{&request->cancelled};
+                // Baselines are measured lazily on this worker, once per
+                // snapshot. Hidden HUDs do no pair scans, and later samples
+                // still compare against the exact start of their interval.
+                if (cachedBaselineBodies != request->baselineBodies) {
+                    const auto baseline = measureAccuracy(*request->baselineBodies, cancellation);
+                    cancellation.check();
+                    cachedBaselineBodies = request->baselineBodies;
+                    cachedBaseline = baseline;
+                }
+                request->result.baseline = cachedBaseline;
+                request->result.accuracy = measureAccuracy(request->bodies, cancellation);
                 std::lock_guard<std::mutex> lock(mutex);
                 if (current == request && !request->cancelled.load())
                     published = request->result;
