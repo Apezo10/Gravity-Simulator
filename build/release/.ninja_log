@@ -4,9 +4,10 @@
 17082	18046	8132697737870981	_deps/freetype-build/CMakeFiles/freetype.dir/src/base/ftstroke.c.obj	e085b7865c2f1aeb
 103	548	8132697568161333	_deps/sfml-build/src/SFML/System/CMakeFiles/sfml-system.dir/Clock.cpp.obj	64bc42fcc4017b1e
 119	906	8132697568330811	_deps/sfml-build/src/SFML/System/CMakeFiles/sfml-system.dir/Err.cpp.obj	7df33f001e2358ec
-27104	27497	8132697838210814	libsimulation.a	607415fd7047556f
-7476	9631	8132697641869994	_deps/sfml-build/src/SFML/Window/CMakeFiles/sfml-window.dir/Win32/CursorImpl.cpp.obj	b4ce120e553fd9a9
 907	1358	8132697576068981	_deps/sfml-build/src/SFML/System/CMakeFiles/sfml-system.dir/Vector3.cpp.obj	ac9a531a5e110d75
+2374	2837	8161640252557824	libsimulation.a	607415fd7047556f
+7476	9631	8132697641869994	_deps/sfml-build/src/SFML/Window/CMakeFiles/sfml-window.dir/Win32/CursorImpl.cpp.obj	b4ce120e553fd9a9
+25	2853	8161640593824004	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/cmake_install.cmake	a4c1b0551a4cc343
 549	1150	8132697572630032	_deps/sfml-build/src/SFML/System/CMakeFiles/sfml-system.dir/Vector2.cpp.obj	4b18c53f732943f
 1359	1705	8132697580654586	_deps/sfml-build/src/SFML/System/CMakeFiles/sfml-system.dir/MemoryInputStream.cpp.obj	21b9ba074d1ace4
 145	1805	8132697568588138	_deps/sfml-build/src/SFML/System/CMakeFiles/sfml-system.dir/String.cpp.obj	403631331b1cf879
@@ -65,7 +66,7 @@
 17659	18029	8132697743688248	_deps/freetype-build/CMakeFiles/freetype.dir/src/bzip2/ftbzip2.c.obj	c28900fc10890d07
 13601	18486	8132697703157977	_deps/freetype-build/CMakeFiles/freetype.dir/src/base/ftbase.c.obj	eb3deaae329ed4e2
 17491	18993	8132697742078301	_deps/freetype-build/CMakeFiles/freetype.dir/src/bdf/bdf.c.obj	c1e9508be1758dce
-46552	47199	8132698032654700	vectors.exe	a142cafd3b391212
+14891	15335	8161640377726690	vectors.exe	f12a02e2d66f5e08
 18030	19395	8132697747408748	_deps/freetype-build/CMakeFiles/freetype.dir/src/cache/ftcache.c.obj	2f4bb60ab053dbc0
 19319	19761	8132697760344206	_deps/freetype-build/CMakeFiles/freetype.dir/src/lzw/ftlzw.c.obj	d2e0c7ad2445922d
 19396	20526	8132697761028187	_deps/freetype-build/CMakeFiles/freetype.dir/src/pcf/pcf.c.obj	8755106787344b84
@@ -77,6 +78,7 @@
 21517	23031	8132697782398278	_deps/freetype-build/CMakeFiles/freetype.dir/src/sdf/sdf.c.obj	feaf5bf32c420538
 23031	23410	8132697797366598	_deps/freetype-build/CMakeFiles/freetype.dir/src/svg/svg.c.obj	31e45beb3e71396e
 22412	23191	8132697791291442	_deps/freetype-build/CMakeFiles/freetype.dir/src/smooth/smooth.c.obj	6a45fb396bc9e8d4
+25	2853	8161640593341919	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/cmake_install.cmake	a4c1b0551a4cc343
 23410	25652	8132697801274859	_deps/freetype-build/CMakeFiles/freetype.dir/src/type1/type1.c.obj	8feb63fcde5d48b5
 20527	25783	8132697772406707	_deps/freetype-build/CMakeFiles/freetype.dir/src/psaux/psaux.c.obj	3c5fa6a1ae7f4a66
 25661	26439	8132697823784285	_deps/freetype-build/CMakeFiles/freetype.dir/src/type42/type42.c.obj	c2d9e87223729ea8
@@ -93,10 +95,10 @@
 27734	30075	8132697844448920	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/Font.cpp.obj	ae0f5a2f431b792
 29703	31258	8132697864135960	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/RenderTexture.cpp.obj	bac5fd31d3452114
 28180	30639	8132697848975345	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/GLExtensions.cpp.obj	91cf1575fe394504
-47488	47812	8132698042079909	collision_tests.exe	686997fffa426917
+12307	12586	8161640351873131	collision_tests.exe	686997fffa426917
 30076	32766	8132697867881526	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/RenderTarget.cpp.obj	102734e25b936ae9
 32713	33011	8132697894312316	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/StencilMode.cpp.obj	21d2a33a0183473d
-43405	44395	8132698001213652	CMakeFiles/simulation_timing_tests.dir/tests/simulation_timing.cpp.obj	93b3a5d1fcccf2cb
+8285	9378	8161640311664591	CMakeFiles/simulation_timing_tests.dir/tests/simulation_timing.cpp.obj	93b3a5d1fcccf2cb
 33012	34092	8132697897271341	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/TextureSaver.cpp.obj	cbef3c06ecceb01d
 34093	34602	8132697908033818	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/Transform.cpp.obj	79a0f87eeb02dba1
 31258	34846	8132697879696928	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/Shader.cpp.obj	fe71ea8edd75253b
@@ -113,52 +115,65 @@
 36449	37781	8132697931549470	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/Sprite.cpp.obj	c865b9f30b1113de
 37631	38742	8132697943371163	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/VertexBuffer.cpp.obj	b4765b2179ff26b9
 36903	38651	8132697936175389	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/Text.cpp.obj	d44e3174f7608124
-39097	39355	8132697958075337	libsimulation_setup.a	679e19f25f64aa48
+2837	2986	8161640257093997	libsimulation_setup.a	679e19f25f64aa48
 37781	39317	8132697944933539	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/RenderTextureImplFBO.cpp.obj	480352dcfb83fcf8
 38651	39539	8132697953545847	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/RenderTextureImplDefault.cpp.obj	fb9deb19b6f45e4e
-42189	44238	8132697989074122	CMakeFiles/grid_cache_tests.dir/tests/grid_cache.cpp.obj	69942d33831af419
+6166	8518	8161640290488903	CMakeFiles/grid_cache_tests.dir/tests/grid_cache.cpp.obj	69942d33831af419
 20634	21941	8122452726728664	CMakeFiles/vectors.dir/vectors.cpp.obj	39716aa240cb9cd5
-42338	44225	8132697990567076	CMakeFiles/trajectory_preview_tests.dir/tests/trajectory_preview.cpp.obj	64caf2f4e5a64e5f
+6182	8284	8161640290648866	CMakeFiles/trajectory_preview_tests.dir/tests/trajectory_preview.cpp.obj	64caf2f4e5a64e5f
 20854	22457	8122452728924990	CMakeFiles/vectors.dir/src/renderer.cpp.obj	87e1ffc75e16dec8
 29050	42715	8132697857572047	_deps/sfml-build/src/SFML/Graphics/CMakeFiles/sfml-graphics.dir/Image.cpp.obj	1197c801ecb29601
-42715	44524	8132697994341307	CMakeFiles/input_validation_tests.dir/tests/input_validation.cpp.obj	d385cacb63ed2d81
-44226	47488	8132698009446484	CMakeFiles/collision_tests.dir/tests/collisions.cpp.obj	c3d5bcd7500665c1
+8017	10020	8161640308995092	CMakeFiles/input_validation_tests.dir/tests/input_validation.cpp.obj	d385cacb63ed2d81
+8518	11420	8161640314009184	CMakeFiles/collision_tests.dir/tests/collisions.cpp.obj	c3d5bcd7500665c1
 46009	46552	8132698027285971	_deps/sfml-build/lib/libsfml-graphics-s.a	4c90c373c0d84363
-44238	46294	8132698009570951	CMakeFiles/orbital_accuracy_tests.dir/tests/orbital_accuracy.cpp.obj	e181b9267dcefb41
-46637	47085	8132698033538111	grid_cache_tests.exe	4680e69a9c17b5b
-46294	46637	8132698030117857	trajectory_preview_tests.exe	398d7a08cbab487c
-47086	47357	8132698038017082	input_validation_tests.exe	d7c2bd70797a1771
-47200	47547	8132698039092416	simulation_timing_tests.exe	50317e429a648153
-44395	47468	8132698011034922	CMakeFiles/simulation_controls_tests.dir/tests/simulation_controls.cpp.obj	71d2ff7c69ffab41
-47357	47708	8132698040738332	orbital_accuracy_tests.exe	1df0ead434568513
-47468	47783	8132698041877517	simulation_controls_tests.exe	bbfa99916c12f87e
+9379	11212	8161640322604935	CMakeFiles/orbital_accuracy_tests.dir/tests/orbital_accuracy.cpp.obj	e181b9267dcefb41
+11420	11893	8161640343007596	grid_cache_tests.exe	4680e69a9c17b5b
+11893	12184	8161640347744754	trajectory_preview_tests.exe	398d7a08cbab487c
+12001	12307	8161640348790894	input_validation_tests.exe	d7c2bd70797a1771
+12184	12463	8161640350657442	simulation_timing_tests.exe	50317e429a648153
+10020	12591	8161640329025542	CMakeFiles/simulation_controls_tests.dir/tests/simulation_controls.cpp.obj	71d2ff7c69ffab41
+12463	12751	8161640353448776	orbital_accuracy_tests.exe	1df0ead434568513
+12591	12850	8161640354654903	simulation_controls_tests.exe	bbfa99916c12f87e
 44525	46008	8132698012435031	_deps/sfml-build/src/SFML/Main/CMakeFiles/sfml-main.dir/MainWin32.cpp.obj	c6054208777f47f0
 47547	47779	8132698042599739	_deps/sfml-build/lib/libsfml-main.a	dc91d2aafb740c3f
-1705	3414	8132697584160686	CMakeFiles/simulation.dir/Simulation/planet_system.cpp.obj	b30d9f4e9cfe0898
-27327	29050	8132697840442825	CMakeFiles/simulation_setup.dir/Simulation/setup.cpp.obj	e35f95afe88757ed
-39317	42188	8132697960363834	CMakeFiles/vectors.dir/main.cpp.obj	a40671c0bb3a679
+111	2374	8161640229899710	CMakeFiles/simulation.dir/Simulation/planet_system.cpp.obj	b30d9f4e9cfe0898
+130	2362	8161640230114160	CMakeFiles/simulation_setup.dir/Simulation/setup.cpp.obj	e35f95afe88757ed
+141	3357	8161640230166876	CMakeFiles/vectors.dir/main.cpp.obj	a40671c0bb3a679
 9	1382	8128222886929197	C:/Users/Adins/OneDrive/Documents/VScode_Projects/Gravity Sim/Gravity-Simulator/build/release/_deps/sfml-build/cmake_install.cmake	5b4d629c490e50d8
-39355	43405	8132697960681100	CMakeFiles/vectors.dir/Rendering/renderer.cpp.obj	31a1758f66f89bf
-9	1382	8132702906803368	build.ninja	5b4d629c490e50d8
+2363	6182	8161640252452762	CMakeFiles/vectors.dir/Rendering/renderer.cpp.obj	31a1758f66f89bf
+25	2853	8161640595248280	build.ninja	a4c1b0551a4cc343
 9	1382	8128222886929197	C:/Users/Adins/OneDrive/Documents/VScode_Projects/Gravity Sim/Gravity-Simulator/build/release/cmake_install.cmake	5b4d629c490e50d8
 9	1382	8128222886929197	C:/Users/Adins/OneDrive/Documents/VScode_Projects/Gravity Sim/Gravity-Simulator/build/release/_deps/sfml-build/src/SFML/cmake_install.cmake	5b4d629c490e50d8
 9	1382	8128222886929197	C:/Users/Adins/OneDrive/Documents/VScode_Projects/Gravity Sim/Gravity-Simulator/build/release/_deps/sfml-build/src/SFML/Main/cmake_install.cmake	5b4d629c490e50d8
 9	1382	8128222886929197	C:/Users/Adins/OneDrive/Documents/VScode_Projects/Gravity Sim/Gravity-Simulator/build/release/_deps/sfml-build/src/SFML/Window/cmake_install.cmake	5b4d629c490e50d8
 9	1382	8128222886929197	C:/Users/Adins/OneDrive/Documents/VScode_Projects/Gravity Sim/Gravity-Simulator/build/release/_deps/sfml-build/src/SFML/Graphics/cmake_install.cmake	5b4d629c490e50d8
 9	1382	8128222886929197	C:/Users/Adins/OneDrive/Documents/VScode_Projects/Gravity Sim/Gravity-Simulator/build/release/CTestTestfile.cmake	5b4d629c490e50d8
-39539	42337	8132697962582639	CMakeFiles/vectors.dir/Rendering/setup_menu.cpp.obj	f23c860c44f69d01
-25	2853	8132702906803368	build.ninja	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/cmake_install.cmake	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/cmake_install.cmake	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/cmake_install.cmake	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/System/cmake_install.cmake	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Main/cmake_install.cmake	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Window/cmake_install.cmake	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Graphics/cmake_install.cmake	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/freetype-build/cmake_install.cmake	a4c1b0551a4cc343
-25	2853	8132702906803368	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CTestTestfile.cmake	a4c1b0551a4cc343
-99	2492	8132702908666256	CMakeFiles/render_cache_tests.dir/tests/render_cache.cpp.obj	5440ac767b85b636
-2494	2888	8132702932578695	render_cache_tests.exe	5dc3b9205cb8ccf4
-87	3016	8132702908561176	CMakeFiles/vectors.dir/Rendering/setup_menu.cpp.obj	f23c860c44f69d01
-76	3588	8132702908441126	CMakeFiles/vectors.dir/Rendering/renderer.cpp.obj	31a1758f66f89bf
-3589	3975	8132702943520915	vectors.exe	a142cafd3b391212
+2986	6166	8161640258657406	CMakeFiles/vectors.dir/Rendering/setup_menu.cpp.obj	f23c860c44f69d01
+25	2853	8161640593781362	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/cmake_install.cmake	a4c1b0551a4cc343
+25	2853	8161640593930394	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/System/cmake_install.cmake	a4c1b0551a4cc343
+25	2853	8161640593991063	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Main/cmake_install.cmake	a4c1b0551a4cc343
+25	2853	8161640594170090	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Window/cmake_install.cmake	a4c1b0551a4cc343
+25	2853	8161640594371397	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Graphics/cmake_install.cmake	a4c1b0551a4cc343
+25	2853	8161640594919729	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/freetype-build/cmake_install.cmake	a4c1b0551a4cc343
+25	2853	8161640593373462	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CTestTestfile.cmake	a4c1b0551a4cc343
+5468	8017	8161640283493539	CMakeFiles/render_cache_tests.dir/tests/render_cache.cpp.obj	5440ac767b85b636
+11212	12001	8161640340942855	render_cache_tests.exe	5dc3b9205cb8ccf4
+3358	5467	8161640262311520	CMakeFiles/simulation_save_tests.dir/tests/simulation_save.cpp.obj	a337b4d42965d280
+121	14727	8161640230026113	CMakeFiles/simulation_save.dir/Simulation/simulation_save.cpp.obj	2a767bb1f2bd93fa
+14728	14891	8161640376103207	libsimulation_save.a	c21e1075e1dcf518
+14906	15194	8161640377865821	simulation_save_tests.exe	e0c035ed2dfd3f87
+44	4601	8161640595248280	build.ninja	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/System/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Main/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Window/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/sfml-build/src/SFML/Graphics/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/freetype-build/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/cmake_install.cmake	a4c1b0551a4cc343
+44	4601	8161640595248280	C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CTestTestfile.cmake	a4c1b0551a4cc343
+109	10203	8161640597163204	CMakeFiles/simulation_save.dir/Simulation/simulation_save.cpp.obj	2a767bb1f2bd93fa
+10204	10354	8161640698118937	libsimulation_save.a	c21e1075e1dcf518
+10370	10660	8161640699760942	simulation_save_tests.exe	e0c035ed2dfd3f87
+10354	10795	8161640699624031	vectors.exe	f12a02e2d66f5e08

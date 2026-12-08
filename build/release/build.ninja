@@ -77,6 +77,42 @@ build libsimulation.a: CXX_STATIC_LIBRARY_LINKER__simulation_Release CMakeFiles/
   TARGET_SUPPORT_DIR = CMakeFiles\simulation.dir
 
 # =============================================================================
+# Object build statements for STATIC_LIBRARY target simulation_save
+
+
+#############################################
+# Order-only phony target for simulation_save
+
+build cmake_object_order_depends_target_simulation_save: phony || cmake_object_order_depends_target_simulation
+
+build CMakeFiles/simulation_save.dir/Simulation/simulation_save.cpp.obj: CXX_COMPILER__simulation_save_unscanned_Release C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/Simulation/simulation_save.cpp || cmake_object_order_depends_target_simulation_save
+  CONFIG = Release
+  DEP_FILE = CMakeFiles\simulation_save.dir\Simulation\simulation_save.cpp.obj.d
+  FLAGS = -O3 -DNDEBUG
+  INCLUDES = -I"C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/Simulation" -I"C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/Rendering" -I"C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-src/include"
+  OBJECT_DIR = CMakeFiles\simulation_save.dir
+  OBJECT_FILE_DIR = CMakeFiles\simulation_save.dir\Simulation
+  TARGET_SUPPORT_DIR = CMakeFiles\simulation_save.dir
+
+
+# =============================================================================
+# Link build statements for STATIC_LIBRARY target simulation_save
+
+
+#############################################
+# Link the static library libsimulation_save.a
+
+build libsimulation_save.a: CXX_STATIC_LIBRARY_LINKER__simulation_save_Release CMakeFiles/simulation_save.dir/Simulation/simulation_save.cpp.obj || libsimulation.a
+  CONFIG = Release
+  LANGUAGE_COMPILE_FLAGS = -O3 -DNDEBUG
+  OBJECT_DIR = CMakeFiles\simulation_save.dir
+  POST_BUILD = cd .
+  PRE_LINK = cd .
+  TARGET_FILE = libsimulation_save.a
+  TARGET_PDB = simulation_save.a.dbg
+  TARGET_SUPPORT_DIR = CMakeFiles\simulation_save.dir
+
+# =============================================================================
 # Object build statements for STATIC_LIBRARY target simulation_setup
 
 
@@ -119,7 +155,7 @@ build libsimulation_setup.a: CXX_STATIC_LIBRARY_LINKER__simulation_setup_Release
 #############################################
 # Order-only phony target for vectors
 
-build cmake_object_order_depends_target_vectors: phony || cmake_object_order_depends_target_freetype cmake_object_order_depends_target_sfml-graphics cmake_object_order_depends_target_sfml-system cmake_object_order_depends_target_sfml-window cmake_object_order_depends_target_simulation cmake_object_order_depends_target_simulation_setup
+build cmake_object_order_depends_target_vectors: phony || cmake_object_order_depends_target_freetype cmake_object_order_depends_target_sfml-graphics cmake_object_order_depends_target_sfml-system cmake_object_order_depends_target_sfml-window cmake_object_order_depends_target_simulation cmake_object_order_depends_target_simulation_save cmake_object_order_depends_target_simulation_setup
 
 build CMakeFiles/vectors.dir/main.cpp.obj: CXX_COMPILER__vectors_unscanned_Release C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/main.cpp || cmake_object_order_depends_target_vectors
   CONFIG = Release
@@ -159,10 +195,10 @@ build CMakeFiles/vectors.dir/Rendering/setup_menu.cpp.obj: CXX_COMPILER__vectors
 #############################################
 # Link the executable vectors.exe
 
-build vectors.exe: CXX_EXECUTABLE_LINKER__vectors_Release CMakeFiles/vectors.dir/main.cpp.obj CMakeFiles/vectors.dir/Rendering/renderer.cpp.obj CMakeFiles/vectors.dir/Rendering/setup_menu.cpp.obj | libsimulation_setup.a _deps/sfml-build/lib/libsfml-graphics-s.a libsimulation.a _deps/sfml-build/lib/libsfml-window-s.a _deps/sfml-build/lib/libsfml-system-s.a _deps/sfml-build/lib/libfreetype.a || _deps/sfml-build/lib/libfreetype.a _deps/sfml-build/lib/libsfml-graphics-s.a _deps/sfml-build/lib/libsfml-system-s.a _deps/sfml-build/lib/libsfml-window-s.a libsimulation.a libsimulation_setup.a
+build vectors.exe: CXX_EXECUTABLE_LINKER__vectors_Release CMakeFiles/vectors.dir/main.cpp.obj CMakeFiles/vectors.dir/Rendering/renderer.cpp.obj CMakeFiles/vectors.dir/Rendering/setup_menu.cpp.obj | libsimulation_setup.a libsimulation_save.a _deps/sfml-build/lib/libsfml-graphics-s.a libsimulation.a _deps/sfml-build/lib/libsfml-window-s.a _deps/sfml-build/lib/libsfml-system-s.a _deps/sfml-build/lib/libfreetype.a || _deps/sfml-build/lib/libfreetype.a _deps/sfml-build/lib/libsfml-graphics-s.a _deps/sfml-build/lib/libsfml-system-s.a _deps/sfml-build/lib/libsfml-window-s.a libsimulation.a libsimulation_save.a libsimulation_setup.a
   CONFIG = Release
   FLAGS = -O3 -DNDEBUG
-  LINK_LIBRARIES = libsimulation_setup.a  _deps/sfml-build/lib/libsfml-graphics-s.a  libsimulation.a  _deps/sfml-build/lib/libsfml-window-s.a  _deps/sfml-build/lib/libsfml-system-s.a  -lopengl32  -lwinmm  -lgdi32  _deps/sfml-build/lib/libfreetype.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  LINK_LIBRARIES = libsimulation_setup.a  libsimulation_save.a  _deps/sfml-build/lib/libsfml-graphics-s.a  libsimulation.a  _deps/sfml-build/lib/libsfml-window-s.a  _deps/sfml-build/lib/libsfml-system-s.a  -lopengl32  -lwinmm  -lgdi32  _deps/sfml-build/lib/libfreetype.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   OBJECT_DIR = CMakeFiles\vectors.dir
   POST_BUILD = cd .
   PRE_LINK = cd .
@@ -338,6 +374,44 @@ build ContinuousMemCheck: phony CMakeFiles/ContinuousMemCheck
 # Utility command for ContinuousSubmit
 
 build ContinuousSubmit: phony CMakeFiles/ContinuousSubmit
+
+# =============================================================================
+# Object build statements for EXECUTABLE target simulation_save_tests
+
+
+#############################################
+# Order-only phony target for simulation_save_tests
+
+build cmake_object_order_depends_target_simulation_save_tests: phony || cmake_object_order_depends_target_simulation cmake_object_order_depends_target_simulation_save
+
+build CMakeFiles/simulation_save_tests.dir/tests/simulation_save.cpp.obj: CXX_COMPILER__simulation_save_tests_unscanned_Release C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/tests/simulation_save.cpp || cmake_object_order_depends_target_simulation_save_tests
+  CONFIG = Release
+  DEP_FILE = CMakeFiles\simulation_save_tests.dir\tests\simulation_save.cpp.obj.d
+  FLAGS = -O3 -DNDEBUG
+  INCLUDES = -I"C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/Simulation" -I"C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/Rendering"
+  OBJECT_DIR = CMakeFiles\simulation_save_tests.dir
+  OBJECT_FILE_DIR = CMakeFiles\simulation_save_tests.dir\tests
+  TARGET_SUPPORT_DIR = CMakeFiles\simulation_save_tests.dir
+
+
+# =============================================================================
+# Link build statements for EXECUTABLE target simulation_save_tests
+
+
+#############################################
+# Link the executable simulation_save_tests.exe
+
+build simulation_save_tests.exe: CXX_EXECUTABLE_LINKER__simulation_save_tests_Release CMakeFiles/simulation_save_tests.dir/tests/simulation_save.cpp.obj | libsimulation_save.a libsimulation.a || libsimulation.a libsimulation_save.a
+  CONFIG = Release
+  FLAGS = -O3 -DNDEBUG
+  LINK_LIBRARIES = libsimulation_save.a  libsimulation.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  OBJECT_DIR = CMakeFiles\simulation_save_tests.dir
+  POST_BUILD = cd .
+  PRE_LINK = cd .
+  TARGET_FILE = simulation_save_tests.exe
+  TARGET_IMPLIB = libsimulation_save_tests.dll.a
+  TARGET_PDB = simulation_save_tests.exe.dbg
+  TARGET_SUPPORT_DIR = CMakeFiles\simulation_save_tests.dir
 
 # =============================================================================
 # Object build statements for EXECUTABLE target render_cache_tests
@@ -2925,6 +2999,113 @@ build _deps/freetype-build/CMakeFiles/install/strip.util: CUSTOM_COMMAND _deps/f
 build _deps/freetype-build/install/strip: phony _deps/freetype-build/CMakeFiles/install/strip.util
 
 # =============================================================================
+# Write statements declared in CMakeLists.txt:
+# C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/CMakeLists.txt
+# =============================================================================
+
+
+#############################################
+# Utility command for package
+
+build _deps/nlohmann_json-build/CMakeFiles/package.util: CUSTOM_COMMAND _deps/nlohmann_json-build/all
+  COMMAND = C:\Windows\system32\cmd.exe /C "cd /D "C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release" && "C:\Program Files\CMake\bin\cpack.exe" --config ./CPackConfig.cmake"
+  DESC = Run CPack packaging tool...
+  pool = console
+  restat = 1
+
+build _deps/nlohmann_json-build/package: phony _deps/nlohmann_json-build/CMakeFiles/package.util
+
+
+#############################################
+# Utility command for package_source
+
+build _deps/nlohmann_json-build/CMakeFiles/package_source.util: CUSTOM_COMMAND
+  COMMAND = C:\Windows\system32\cmd.exe /C "cd /D "C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release" && "C:\Program Files\CMake\bin\cpack.exe" --config ./CPackSourceConfig.cmake"
+  DESC = Run CPack packaging tool for source...
+  pool = console
+  restat = 1
+
+build _deps/nlohmann_json-build/package_source: phony _deps/nlohmann_json-build/CMakeFiles/package_source.util
+
+
+#############################################
+# Utility command for test
+
+build _deps/nlohmann_json-build/CMakeFiles/test.util: CUSTOM_COMMAND
+  COMMAND = C:\Windows\system32\cmd.exe /C "cd /D "C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release\_deps\nlohmann_json-build" && "C:\Program Files\CMake\bin\ctest.exe" "
+  DESC = Running tests...
+  pool = console
+  restat = 1
+
+build _deps/nlohmann_json-build/test: phony _deps/nlohmann_json-build/CMakeFiles/test.util
+
+
+#############################################
+# Utility command for edit_cache
+
+build _deps/nlohmann_json-build/CMakeFiles/edit_cache.util: CUSTOM_COMMAND
+  COMMAND = C:\Windows\system32\cmd.exe /C "cd /D "C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release\_deps\nlohmann_json-build" && "C:\Program Files\CMake\bin\cmake-gui.exe" -S"C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim" -B"C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release""
+  DESC = Running CMake cache editor...
+  pool = console
+  restat = 1
+
+build _deps/nlohmann_json-build/edit_cache: phony _deps/nlohmann_json-build/CMakeFiles/edit_cache.util
+
+
+#############################################
+# Utility command for rebuild_cache
+
+build _deps/nlohmann_json-build/CMakeFiles/rebuild_cache.util: CUSTOM_COMMAND
+  COMMAND = C:\Windows\system32\cmd.exe /C "cd /D "C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release\_deps\nlohmann_json-build" && "C:\Program Files\CMake\bin\cmake.exe" --regenerate-during-build -S"C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim" -B"C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release""
+  DESC = Running CMake to regenerate build system...
+  pool = console
+  restat = 1
+
+build _deps/nlohmann_json-build/rebuild_cache: phony _deps/nlohmann_json-build/CMakeFiles/rebuild_cache.util
+
+
+#############################################
+# Utility command for list_install_components
+
+build _deps/nlohmann_json-build/list_install_components: phony
+
+
+#############################################
+# Utility command for install
+
+build _deps/nlohmann_json-build/CMakeFiles/install.util: CUSTOM_COMMAND _deps/nlohmann_json-build/all
+  COMMAND = C:\Windows\system32\cmd.exe /C "cd /D "C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release\_deps\nlohmann_json-build" && "C:\Program Files\CMake\bin\cmake.exe" -P cmake_install.cmake"
+  DESC = Install the project...
+  pool = console
+  restat = 1
+
+build _deps/nlohmann_json-build/install: phony _deps/nlohmann_json-build/CMakeFiles/install.util
+
+
+#############################################
+# Utility command for install/local
+
+build _deps/nlohmann_json-build/CMakeFiles/install/local.util: CUSTOM_COMMAND _deps/nlohmann_json-build/all
+  COMMAND = C:\Windows\system32\cmd.exe /C "cd /D "C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release\_deps\nlohmann_json-build" && "C:\Program Files\CMake\bin\cmake.exe" -DCMAKE_INSTALL_LOCAL_ONLY=1 -P cmake_install.cmake"
+  DESC = Installing only the local directory...
+  pool = console
+  restat = 1
+
+build _deps/nlohmann_json-build/install/local: phony _deps/nlohmann_json-build/CMakeFiles/install/local.util
+
+
+#############################################
+# Utility command for install/strip
+
+build _deps/nlohmann_json-build/CMakeFiles/install/strip.util: CUSTOM_COMMAND _deps/nlohmann_json-build/all
+  COMMAND = C:\Windows\system32\cmd.exe /C "cd /D "C:\Users\Adins\OneDrive\Documents\VScode Projects\Gravity Sim\build\release\_deps\nlohmann_json-build" && "C:\Program Files\CMake\bin\cmake.exe" -DCMAKE_INSTALL_DO_STRIP=1 -P cmake_install.cmake"
+  DESC = Installing the project stripped...
+  pool = console
+  restat = 1
+
+build _deps/nlohmann_json-build/install/strip: phony _deps/nlohmann_json-build/CMakeFiles/install/strip.util
+
+# =============================================================================
 # Target aliases.
 
 build collision_tests: phony collision_tests.exe
@@ -2961,6 +3142,10 @@ build simulation: phony libsimulation.a
 
 build simulation_controls_tests: phony simulation_controls_tests.exe
 
+build simulation_save: phony libsimulation_save.a
+
+build simulation_save_tests: phony simulation_save_tests.exe
+
 build simulation_setup: phony libsimulation_setup.a
 
 build simulation_timing_tests: phony simulation_timing_tests.exe
@@ -2977,7 +3162,7 @@ build vectors: phony vectors.exe
 #############################################
 # Folder: C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release
 
-build all: phony libsimulation.a libsimulation_setup.a vectors.exe render_cache_tests.exe grid_cache_tests.exe trajectory_preview_tests.exe input_validation_tests.exe simulation_timing_tests.exe collision_tests.exe orbital_accuracy_tests.exe simulation_controls_tests.exe _deps/sfml-build/all
+build all: phony libsimulation.a libsimulation_save.a libsimulation_setup.a vectors.exe simulation_save_tests.exe render_cache_tests.exe grid_cache_tests.exe trajectory_preview_tests.exe input_validation_tests.exe simulation_timing_tests.exe collision_tests.exe orbital_accuracy_tests.exe simulation_controls_tests.exe _deps/sfml-build/all _deps/nlohmann_json-build/all
 
 # =============================================================================
 
@@ -2985,6 +3170,13 @@ build all: phony libsimulation.a libsimulation_setup.a vectors.exe render_cache_
 # Folder: C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/freetype-build
 
 build _deps/freetype-build/all: phony _deps/sfml-build/lib/libfreetype.a
+
+# =============================================================================
+
+#############################################
+# Folder: C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build
+
+build _deps/nlohmann_json-build/all: phony
 
 # =============================================================================
 
@@ -3035,14 +3227,14 @@ build _deps/sfml-build/src/SFML/Window/all: phony _deps/sfml-build/lib/libsfml-w
 #############################################
 # Re-run CMake if any of its inputs changed.
 
-build build.ninja C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/System/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/Main/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/Window/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/Graphics/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/freetype-build/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/CTestTestfile.cmake: RERUN_CMAKE | C$:/Program$ Files/CMake/share/cmake-4.4/Modules/BasicConfigVersion-SameMajorVersion.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCXXInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCommonLanguageInclude.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeDependentOption.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeGenericSystem.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeInitializeConfigs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeLanguageInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakePackageConfigHelpers.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeParseArguments.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeRCInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeSystemSpecificInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeSystemSpecificInitialize.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CPack.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CPackComponent.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTest.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTestTargets.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTestUseLaunchers.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckCSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckCXXSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckIncludeFile.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckIncludeFileCXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckLibraryExists.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/DartConfiguration.tcl.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/ExternalProject/shared_internal_commands.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FetchContent.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FetchContent/CMakeLists.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindGit.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindOpenGL.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPackageHandleStandardArgs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPackageMessage.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPkgConfig.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindThreads.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/GNUInstallDirs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCXXLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CheckCommon.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CheckSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-CXX-ABI.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-Initialize.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-windres.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/WindowsPaths.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/WriteBasicConfigVersionFile.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Templates/CPackConfig.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Templates/CTestScript.cmake.in C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/CMakeLists.txt CMakeCache.txt CMakeFiles/4.4.3/CMakeCCompiler.cmake CMakeFiles/4.4.3/CMakeCXXCompiler.cmake CMakeFiles/4.4.3/CMakeRCCompiler.cmake CMakeFiles/4.4.3/CMakeSystem.cmake _deps/freetype-src/CMakeLists.txt _deps/sfml-src/CMakeLists.txt _deps/sfml-src/cmake/CompilerWarnings.cmake _deps/sfml-src/cmake/Config.cmake _deps/sfml-src/cmake/Macros.cmake _deps/sfml-src/cmake/Mesa3D.cmake _deps/sfml-src/cmake/SFMLConfig.cmake.in _deps/sfml-src/src/SFML/CMakeLists.txt _deps/sfml-src/src/SFML/Graphics/CMakeLists.txt _deps/sfml-src/src/SFML/Graphics/Dependencies.cmake.in _deps/sfml-src/src/SFML/Main/CMakeLists.txt _deps/sfml-src/src/SFML/System/CMakeLists.txt _deps/sfml-src/src/SFML/System/Dependencies.cmake.in _deps/sfml-src/src/SFML/Window/CMakeLists.txt _deps/sfml-src/src/SFML/Window/Dependencies.cmake.in
+build build.ninja C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/System/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/Main/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/Window/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/sfml-build/src/SFML/Graphics/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/freetype-build/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/_deps/nlohmann_json-build/cmake_install.cmake C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/build/release/CTestTestfile.cmake: RERUN_CMAKE | C$:/Program$ Files/CMake/share/cmake-4.4/Modules/BasicConfigVersion-SameMajorVersion.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCXXInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCommonLanguageInclude.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeDependentOption.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeGenericSystem.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeInitializeConfigs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeLanguageInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakePackageConfigHelpers.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeParseArguments.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeRCInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeSystemSpecificInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeSystemSpecificInitialize.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CPack.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CPackComponent.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTest.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTestTargets.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTestUseLaunchers.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckCSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckCXXSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckIncludeFile.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckIncludeFileCXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckLibraryExists.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/DartConfiguration.tcl.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/ExternalProject.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/ExternalProject/shared_internal_commands.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FetchContent.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FetchContent/CMakeLists.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindGit.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindOpenGL.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPackageHandleStandardArgs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPackageMessage.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPkgConfig.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindThreads.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/GNUInstallDirs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCXXLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CheckCommon.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CheckSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-CXX-ABI.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-Initialize.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-windres.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/WindowsPaths.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/WriteBasicConfigVersionFile.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Templates/CPackConfig.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Templates/CTestScript.cmake.in C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/CMakeLists.txt CMakeCache.txt CMakeFiles/4.4.3/CMakeCCompiler.cmake CMakeFiles/4.4.3/CMakeCXXCompiler.cmake CMakeFiles/4.4.3/CMakeRCCompiler.cmake CMakeFiles/4.4.3/CMakeSystem.cmake _deps/freetype-src/CMakeLists.txt _deps/nlohmann_json-src/CMakeLists.txt _deps/nlohmann_json-src/cmake/config.cmake.in _deps/nlohmann_json-src/cmake/nlohmann_jsonConfigVersion.cmake.in _deps/nlohmann_json-src/cmake/pkg-config.pc.in _deps/sfml-src/CMakeLists.txt _deps/sfml-src/cmake/CompilerWarnings.cmake _deps/sfml-src/cmake/Config.cmake _deps/sfml-src/cmake/Macros.cmake _deps/sfml-src/cmake/Mesa3D.cmake _deps/sfml-src/cmake/SFMLConfig.cmake.in _deps/sfml-src/src/SFML/CMakeLists.txt _deps/sfml-src/src/SFML/Graphics/CMakeLists.txt _deps/sfml-src/src/SFML/Graphics/Dependencies.cmake.in _deps/sfml-src/src/SFML/Main/CMakeLists.txt _deps/sfml-src/src/SFML/System/CMakeLists.txt _deps/sfml-src/src/SFML/System/Dependencies.cmake.in _deps/sfml-src/src/SFML/Window/CMakeLists.txt _deps/sfml-src/src/SFML/Window/Dependencies.cmake.in
   pool = console
 
 
 #############################################
 # A missing CMake input file is not an error.
 
-build C$:/Program$ Files/CMake/share/cmake-4.4/Modules/BasicConfigVersion-SameMajorVersion.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCXXInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCommonLanguageInclude.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeDependentOption.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeGenericSystem.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeInitializeConfigs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeLanguageInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakePackageConfigHelpers.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeParseArguments.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeRCInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeSystemSpecificInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeSystemSpecificInitialize.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CPack.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CPackComponent.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTest.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTestTargets.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTestUseLaunchers.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckCSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckCXXSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckIncludeFile.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckIncludeFileCXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckLibraryExists.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/DartConfiguration.tcl.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/ExternalProject/shared_internal_commands.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FetchContent.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FetchContent/CMakeLists.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindGit.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindOpenGL.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPackageHandleStandardArgs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPackageMessage.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPkgConfig.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindThreads.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/GNUInstallDirs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCXXLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CheckCommon.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CheckSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-CXX-ABI.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-Initialize.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-windres.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/WindowsPaths.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/WriteBasicConfigVersionFile.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Templates/CPackConfig.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Templates/CTestScript.cmake.in C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/CMakeLists.txt CMakeCache.txt CMakeFiles/4.4.3/CMakeCCompiler.cmake CMakeFiles/4.4.3/CMakeCXXCompiler.cmake CMakeFiles/4.4.3/CMakeRCCompiler.cmake CMakeFiles/4.4.3/CMakeSystem.cmake _deps/freetype-src/CMakeLists.txt _deps/sfml-src/CMakeLists.txt _deps/sfml-src/cmake/CompilerWarnings.cmake _deps/sfml-src/cmake/Config.cmake _deps/sfml-src/cmake/Macros.cmake _deps/sfml-src/cmake/Mesa3D.cmake _deps/sfml-src/cmake/SFMLConfig.cmake.in _deps/sfml-src/src/SFML/CMakeLists.txt _deps/sfml-src/src/SFML/Graphics/CMakeLists.txt _deps/sfml-src/src/SFML/Graphics/Dependencies.cmake.in _deps/sfml-src/src/SFML/Main/CMakeLists.txt _deps/sfml-src/src/SFML/System/CMakeLists.txt _deps/sfml-src/src/SFML/System/Dependencies.cmake.in _deps/sfml-src/src/SFML/Window/CMakeLists.txt _deps/sfml-src/src/SFML/Window/Dependencies.cmake.in: phony
+build C$:/Program$ Files/CMake/share/cmake-4.4/Modules/BasicConfigVersion-SameMajorVersion.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCXXInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeCommonLanguageInclude.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeDependentOption.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeGenericSystem.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeInitializeConfigs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeLanguageInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakePackageConfigHelpers.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeParseArguments.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeRCInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeSystemSpecificInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CMakeSystemSpecificInitialize.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CPack.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CPackComponent.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTest.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTestTargets.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CTestUseLaunchers.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckCSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckCXXSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckIncludeFile.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckIncludeFileCXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/CheckLibraryExists.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Compiler/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/DartConfiguration.tcl.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/ExternalProject.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/ExternalProject/shared_internal_commands.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FetchContent.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FetchContent/CMakeLists.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindGit.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindOpenGL.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPackageHandleStandardArgs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPackageMessage.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindPkgConfig.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/FindThreads.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/GNUInstallDirs.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCXXLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CheckCommon.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Internal/CheckSourceCompiles.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Linker/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Linker/Windows-GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-C.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-CXX-ABI.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU-CXX.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-GNU.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-Initialize.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows-windres.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/Windows.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/Platform/WindowsPaths.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Modules/WriteBasicConfigVersionFile.cmake C$:/Program$ Files/CMake/share/cmake-4.4/Templates/CPackConfig.cmake.in C$:/Program$ Files/CMake/share/cmake-4.4/Templates/CTestScript.cmake.in C$:/Users/Adins/OneDrive/Documents/VScode$ Projects/Gravity$ Sim/CMakeLists.txt CMakeCache.txt CMakeFiles/4.4.3/CMakeCCompiler.cmake CMakeFiles/4.4.3/CMakeCXXCompiler.cmake CMakeFiles/4.4.3/CMakeRCCompiler.cmake CMakeFiles/4.4.3/CMakeSystem.cmake _deps/freetype-src/CMakeLists.txt _deps/nlohmann_json-src/CMakeLists.txt _deps/nlohmann_json-src/cmake/config.cmake.in _deps/nlohmann_json-src/cmake/nlohmann_jsonConfigVersion.cmake.in _deps/nlohmann_json-src/cmake/pkg-config.pc.in _deps/sfml-src/CMakeLists.txt _deps/sfml-src/cmake/CompilerWarnings.cmake _deps/sfml-src/cmake/Config.cmake _deps/sfml-src/cmake/Macros.cmake _deps/sfml-src/cmake/Mesa3D.cmake _deps/sfml-src/cmake/SFMLConfig.cmake.in _deps/sfml-src/src/SFML/CMakeLists.txt _deps/sfml-src/src/SFML/Graphics/CMakeLists.txt _deps/sfml-src/src/SFML/Graphics/Dependencies.cmake.in _deps/sfml-src/src/SFML/Main/CMakeLists.txt _deps/sfml-src/src/SFML/System/CMakeLists.txt _deps/sfml-src/src/SFML/System/Dependencies.cmake.in _deps/sfml-src/src/SFML/Window/CMakeLists.txt _deps/sfml-src/src/SFML/Window/Dependencies.cmake.in: phony
 
 
 #############################################

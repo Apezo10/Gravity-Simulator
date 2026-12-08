@@ -1,4 +1,5 @@
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/simulation.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/simulation_save.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/simulation_setup.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/vectors.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/Experimental.dir
@@ -29,6 +30,7 @@ C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMak
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/ContinuousCoverage.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/ContinuousMemCheck.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/ContinuousSubmit.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/simulation_save_tests.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/render_cache_tests.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/grid_cache_tests.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/CMakeFiles/trajectory_preview_tests.dir
@@ -114,3 +116,12 @@ C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_dep
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/freetype-build/CMakeFiles/install.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/freetype-build/CMakeFiles/install/local.dir
 C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/freetype-build/CMakeFiles/install/strip.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/package.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/package_source.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/test.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/edit_cache.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/rebuild_cache.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/list_install_components.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/install.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/install/local.dir
+C:/Users/Adins/OneDrive/Documents/VScode Projects/Gravity Sim/build/release/_deps/nlohmann_json-build/CMakeFiles/install/strip.dir
