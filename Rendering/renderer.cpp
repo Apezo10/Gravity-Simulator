@@ -50,7 +50,7 @@ namespace {
                 contents += "WARNING: Accuracy limit reached; results may be unreliable.\n";
                 contents += session.system.usesFineSteps()
                     ? "Fine steps also have a limit. Reset/load a less extreme scene.\n"
-                    : "Press P for fine steps, then R to restart or F9 to reload.\n";
+                    : "Press P for fine steps; restart/load known-good initial conditions.\n";
             }
             if (previewLimited) contents += "WARNING: Forecast accuracy limit reached.\n";
             contents += session.showHelp ? "F1: hide help | Space: pause | N: step (paused)\n"

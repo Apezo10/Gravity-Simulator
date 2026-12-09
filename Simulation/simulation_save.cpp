@@ -29,6 +29,7 @@ struct Snapshot {
     std::vector<Planet> bodies;
     double elapsed, mass, radius;
     int quarters;
+    bool accuracyLimited = false;
 };
 
 double bodyNumber(const json& body, const char* key, std::size_t field) {
@@ -39,9 +40,17 @@ double bodyNumber(const json& body, const char* key, std::size_t field) {
 }
 
 Snapshot decode(const json& root) {
-    if (!root.at("version").is_number_integer() || root.at("version") != 1)
+    const auto& version = root.at("version");
+    if (!version.is_number_integer() || (version != 1 && version != 2))
         throw std::runtime_error("Unsupported save version.");
     Snapshot snapshot;
+    // Version 1 did not record this diagnostic. Version 2 requires it so a
+    // damaged snapshot cannot silently erase a known integration warning.
+    if (version == 2 || root.contains("accuracy_limited")) {
+        const auto& limited = root.at("accuracy_limited");
+        if (!limited.is_boolean()) throw std::runtime_error("Invalid accuracy warning flag.");
+        snapshot.accuracyLimited = limited.get<bool>();
+    }
     snapshot.elapsed = number(root, "elapsed_seconds");
     const double speed = number(root, "speed_quarters");
     if (snapshot.elapsed < 0 || (speed != 1 && speed != 2 && speed != 4 && speed != 8 && speed != 16))
@@ -78,7 +87,8 @@ bool saveSimulation(const SimulationSession& session, const std::filesystem::pat
     auto temporary = path;
     temporary += ".tmp";
     try {
-        json root = {{"version", 1}, {"elapsed_seconds", session.elapsedSeconds},
+        json root = {{"version", 2}, {"elapsed_seconds", session.elapsedSeconds},
+            {"accuracy_limited", session.system.accuracyLimitReached()},
             {"speed_quarters", static_cast<int>(session.speed() * 4)},
             {"launch_mass", session.asteroidMass()}, {"launch_radius", session.asteroidRadius()},
             {"bodies", json::array()}};
@@ -120,7 +130,8 @@ bool loadSimulation(SimulationSession& session, const std::filesystem::path& pat
         std::ifstream input(path, std::ios::binary);
         if (!input) throw std::runtime_error("Could not open save file.");
         const auto snapshot = decode(json::parse(input));
-        session.restore(snapshot.bodies, snapshot.elapsed, snapshot.quarters, snapshot.mass, snapshot.radius);
+        session.restore(snapshot.bodies, snapshot.elapsed, snapshot.quarters, snapshot.mass, snapshot.radius,
+            snapshot.accuracyLimited);
         error.clear();
         return true;
     } catch (const std::exception& exception) {

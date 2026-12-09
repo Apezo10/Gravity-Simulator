@@ -32,6 +32,7 @@ struct AsteroidLaunch {
 // Application state independent of the window and keyboard bindings.
 class SimulationSession {
     std::vector<Planet> initialBodies;
+    bool initialAccuracyLimited = false;
     SimulationTiming timing;
     int stepsSinceTrailSample = 0;
     std::uint64_t revision = 0;
@@ -200,8 +201,9 @@ public:
 
     // Loaded bodies become the reset point; rebuild transient state and caches.
     void restore(const std::vector<Planet>& bodies, double elapsed, int quarters,
-        double mass, double radius) {
+        double mass, double radius, bool accuracyLimited = false) {
         initialBodies = bodies;
+        initialAccuracyLimited = accuracyLimited;
         reset();
         elapsedSeconds = elapsed;
         speedQuarters = quarters;
@@ -209,7 +211,8 @@ public:
         paused = true;
     }
 
-    explicit SimulationSession(const PlanetSystem& initial) : initialBodies(initial.getBodies()) {
+    explicit SimulationSession(const PlanetSystem& initial) : initialBodies(initial.getBodies()),
+        initialAccuracyLimited(initial.accuracyLimitReached()) {
         reset();
     }
 
@@ -261,7 +264,7 @@ public:
         ++revision;
         undoHistory.clear();
         launch.reset();
-        system.setBodies(initialBodies);
+        system.setBodies(initialBodies, initialAccuracyLimited);
         accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
         ++conservationInterval;
         timing = SimulationTiming{

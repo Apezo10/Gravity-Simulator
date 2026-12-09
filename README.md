@@ -50,8 +50,9 @@ pair scans. Merges capture a new baseline in the same way.
 ## Integration accuracy
 
 The HUD warns when the adaptive integrator must take a step larger than its
-encounter criterion allows. This warning stays visible until reset or load,
-even if later steps are safe, because earlier integration error remains.
+encounter criterion allows. This warning stays visible even if later steps are
+safe, because earlier integration error remains. It clears only when reset or
+load uses initial conditions without a recorded warning.
 Forecasts report the warning separately and do not change the live scene.
 
 Press **P** to toggle Standard (4096 substeps per update) and Fine (16384).
@@ -113,7 +114,12 @@ starting bodies. Save the edited experiment to make it a reusable starting point
 
 Snapshots preserve full double precision for positions, velocities, mass, and
 radius, plus body names, colors, black hole flags, elapsed time, simulation speed,
-and launch properties. An asteroid still being aimed is excluded. Trails,
+launch properties, and whether the integration accuracy limit was reached.
+Loading or resetting a warned snapshot preserves its warning; it cannot repair
+previous numerical error. Integration mode remains a session preference.
+New snapshots use format version 2. Version 1 snapshots still load, but their
+unrecorded accuracy history cannot be recovered and defaults to no warning.
+An asteroid still being aimed is excluded. Trails,
 selection, and conservation baselines restart when loading. Reset starts time at
 zero, using the loaded bodies. The versioned JSON format supports up to 10000
 bodies and 16 MiB per file. Use distinct names to keep multiple experiments.

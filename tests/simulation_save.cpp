@@ -12,12 +12,88 @@ void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
+void checkAccuracySnapshots(const std::filesystem::path& path) {
+    PlanetSystem demanding;
+    demanding.setBodies({Planet(0, 0, 0, 0, 0.001, 1), Planet(4, 0, 1, 0, 0.001, 1)});
+    SimulationSession source(demanding);
+    source.advance(20000);
+    require(source.system.accuracyLimitReached(), "Fixture did not reach the integration limit");
+    std::string error;
+    require(saveSimulation(source, path, error), "Warned snapshot could not be saved");
+    const auto read = [&] {
+        std::ifstream input(path, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(input)), {});
+    };
+    const auto warned = read();
+    const auto replace = [](std::string contents, const std::string& from, const std::string& to) {
+        const auto start = contents.find(from);
+        require(start != std::string::npos, "Accuracy fixture did not match JSON output");
+        contents.replace(start, from.size(), to);
+        return contents;
+    };
+    const auto write = [&](const std::string& contents) {
+        std::ofstream output(path, std::ios::binary | std::ios::trunc);
+        output << contents;
+    };
+    for (bool fine : {false, true}) {
+        SimulationSession loaded(demanding);
+        loaded.system.setFineSteps(fine);
+        require(loadSimulation(loaded, path, error) && loaded.system.accuracyLimitReached() &&
+            loaded.system.usesFineSteps() == fine && loaded.paused &&
+            loaded.elapsedSeconds == source.elapsedSeconds,
+            "Loading lost accuracy history or changed integration preference");
+        loaded.system.update(0.001);
+        require(loaded.system.accuracyLimitReached(), "Safe integration erased loaded warning");
+        loaded.reset();
+        require(loaded.system.accuracyLimitReached() && loaded.system.usesFineSteps() == fine,
+            "Resetting a warned snapshot erased its history or integration preference");
+        require(saveSimulation(loaded, path, error) && loadSimulation(loaded, path, error) &&
+            loaded.system.accuracyLimitReached(), "Resaving erased loaded warning");
+        write(warned);
+    }
+
+    SimulationSession target(demanding);
+    target.system.setFineSteps(true);
+    require(loadSimulation(target, path, error), "Could not load warning for rejection checks");
+    const auto revision = target.stateRevision();
+    const auto baseline = target.getAccuracyBaselineBodies();
+    const auto x = target.system.getBodies()[1].getX();
+    for (const auto* value : {"null", "0", "1", "\"true\"", "[]", "{}", ""}) {
+        write(*value ? replace(warned, "\"accuracy_limited\": true",
+            std::string("\"accuracy_limited\": ") + value)
+            : replace(warned, "\"accuracy_limited\": true,", ""));
+        require(!loadSimulation(target, path, error) && !error.empty() &&
+            target.stateRevision() == revision && target.system.accuracyLimitReached() &&
+            target.system.usesFineSteps() && target.getAccuracyBaselineBodies() == baseline &&
+            target.system.getBodies()[1].getX() == x && target.elapsedSeconds == source.elapsedSeconds,
+            "Malformed diagnostic was accepted or changed the live session");
+    }
+
+    // Unwarned snapshots clear the previous scene's warning. Old snapshots
+    // without the diagnostic remain loadable with the documented false default.
+    for (bool legacy : {false, true}) {
+        write(warned);
+        require(loadSimulation(target, path, error), "Could not restore warned scene");
+        auto contents = replace(warned, "\"accuracy_limited\": true", "\"accuracy_limited\": false");
+        if (legacy) {
+            contents = replace(contents, "\"version\": 2", "\"version\": 1");
+            contents = replace(contents, "\"accuracy_limited\": false,", "");
+        }
+        write(contents);
+        require(loadSimulation(target, path, error) && !target.system.accuracyLimitReached() &&
+            target.system.usesFineSteps(), "Unwarned or legacy load retained a stale warning");
+        target.reset();
+        require(!target.system.accuracyLimitReached(), "Unwarned reset resurrected a stale warning");
+    }
+}
+
 int main() {
     // CTest runs in the build directory; keep all fixtures isolated there.
     const auto directory = std::filesystem::current_path() / "simulation-save-fixtures";
     try {
         std::filesystem::create_directories(directory);
         const auto path = directory / "scene.json";
+        checkAccuracySnapshots(path);
         {
             PlanetSystem empty;
             SimulationSession launchSession(empty);
@@ -113,7 +189,7 @@ int main() {
         assertRejected("{broken");
         assertRejected(valid + " trailing data");
         for (const auto& replacement : {
-            std::pair<std::string, std::string>{"\"version\": 1", "\"version\": 99"},
+            std::pair<std::string, std::string>{"\"version\": 2", "\"version\": 99"},
             {"\"mass\": 1e+25", "\"mass\": -1"},
             {"\"elapsed_seconds\": 42.0", "\"elapsed_seconds\": -1"},
             {"\"speed_quarters\": 8", "\"speed_quarters\": 3"},
