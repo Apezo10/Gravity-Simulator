@@ -5,6 +5,7 @@
 #include "body_markers.hpp"
 #include "body_marker_batch.hpp"
 #include "trail_batch.hpp"
+#include "preview_batch.hpp"
 #include "async_accuracy.hpp"
 #include "step_control.hpp"
 #include <algorithm>
@@ -15,11 +16,6 @@
 using namespace std;
 
 namespace {
-    sf::Color toColor(BodyColor color) {
-        return {
-            color.r, color.g, color.b};
-    }
-
     class StatusDisplay {
         sf::Text text;
         sf::RectangleShape background;
@@ -182,18 +178,8 @@ struct Renderer::Impl {
     sf::Clock previewRefresh;
     bool previewWasLaunching = false;
 
-    vector<sf::Vertex> previewVertices;
-    const array<sf::Vector2f, 12> dotOutline = [] {
-        // Match the original two-pixel circle, calculating its outline only once.
-        const sf::CircleShape dot(2.0f, 12);
-        array<sf::Vector2f, 12> points;
-
-        for (size_t i = 0; i < points.size(); ++i) {
-            points[i] = dot.getPoint(i) - sf::Vector2f(2.0f, 2.0f);
-        }
-
-        return points;
-    }();
+    PreviewBatch previewBatch;
+    std::uint64_t previewGeometryRevision = 0;
 
     TrailBatch trailBatch;
     BodyMarkerBatch bodyBatch;
@@ -221,6 +207,7 @@ struct Renderer::Impl {
             if (previewReady) preview.cancel();
             previewReady = false;
             retainedPreviewPaths.clear();
+            previewBatch.clear();
             return;
         }
 
@@ -252,55 +239,19 @@ struct Renderer::Impl {
             }
             previewBodies = forecast.getBodies();
             preview.begin(forecast);
+            ++previewGeometryRevision;
             previewRevision = session.stateRevision();
             previewReady = true;
             previewWasLaunching = launching;
             previewRefresh.restart();
         }
 
-        preview.advance();
+        if (preview.advance()) ++previewGeometryRevision;
         if (preview.hasSamples()) retainedPreviewPaths.clear();
 
-        const auto& bodies = previewBodies;
         const auto& visiblePaths = retainedPreviewPaths.empty() ? preview.paths : retainedPreviewPaths;
-
-        // Keep the allocated storage between frames and batch all visible dots.
-        previewVertices.clear();
-
-        for (size_t i = 0; i < bodies.size(); ++i) {
-            if (session.launch ? i + 1 != bodies.size()
-                               : (session.selected && *session.selected != i)) {
-                continue;
-            }
-
-            const auto& path = visiblePaths[i];
-            auto color = bodies[i].isBlackHole()
-                ? sf::Color(180, 120, 255) : toColor(bodies[i].getColor());
-            auto lastDot = camera.toScreen(bodies[i].getX(), bodies[i].getY());
-
-            for (size_t j = 0; j < path.size(); ++j) {
-                const auto point = camera.toScreen(path[j].x, path[j].y);
-
-                // Keep nearby samples from becoming a solid line when zoomed out.
-                if (hypot(point.x - lastDot.x, point.y - lastDot.y) < 7.0f) {
-                    continue;
-                }
-
-                color.a = static_cast<unsigned char>(210 - 150 * j / path.size());
-
-                for (size_t edge = 0; edge < dotOutline.size(); ++edge) {
-                    previewVertices.push_back({point, color});
-                    previewVertices.push_back({point + dotOutline[edge], color});
-                    previewVertices.push_back({point + dotOutline[(edge + 1) % dotOutline.size()], color});
-                }
-
-                lastDot = point;
-            }
-        }
-
-        if (!previewVertices.empty()) {
-            window.draw(previewVertices.data(), previewVertices.size(), sf::PrimitiveType::Triangles);
-        }
+        previewBatch.draw(window, previewBodies, visiblePaths, camera, previewGeometryRevision,
+            session.selected, launching);
     }
 
     void drawLaunch(sf::RenderWindow& window, const SimulationSession& session,

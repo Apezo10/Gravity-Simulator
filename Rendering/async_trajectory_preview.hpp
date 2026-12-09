@@ -134,18 +134,21 @@ public:
         wake.notify_one();
     }
 
-    void advance() {
+    // Report newly consumed paths so projected geometry can be invalidated
+    // without comparing or hashing every sample on the UI thread.
+    bool advance() {
         std::unique_ptr<Result> result;
         {
             std::unique_lock<std::mutex> lock(mutex, std::try_to_lock);
-            if (!lock.owns_lock()) return;
+            if (!lock.owns_lock()) return false;
             result.swap(published);
         }
-        if (!result) return;
+        if (!result) return false;
         paths = std::move(result->paths);
         complete = result->complete;
         accuracyLimited = result->accuracyLimited;
         failure = std::move(result->error);
+        return true;
     }
 
     bool isComplete() const { return complete; }

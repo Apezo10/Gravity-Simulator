@@ -34,6 +34,12 @@ Unchanged simulation frames reuse a combined trail mesh; camera edits refresh it
 immediately. The mesh cache holds at most one million vertices (about 20 MB),
 with streaming draws for larger scenes so cache memory remains bounded.
 
+Trajectory-preview dots also reuse projected geometry until fresh worker samples,
+camera changes, or selection changes arrive. Off-screen dots are culled with
+padding for their radius while preserving spacing and fade on visible dots.
+The preview mesh cache uses the same one-million-vertex budget and streams larger
+previews in bounded chunks.
+
 The F4 accuracy HUD computes pairwise energy on a separate background worker.
 It displays the latest completed sample's simulation time and matching conservation
 baseline, refreshing at most twice per second without restarting unfinished scans.

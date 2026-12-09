@@ -9,14 +9,16 @@ void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
-void finish(AsyncTrajectoryPreview& preview) {
+bool finish(AsyncTrajectoryPreview& preview) {
+    bool received = false;
     const auto deadline = Clock::now() + 3s;
     while (!preview.isComplete() && Clock::now() < deadline) {
-        preview.advance();
+        received = preview.advance() || received;
         std::this_thread::sleep_for(1ms);
     }
     require(preview.isComplete(), "Worker did not finish or cancel obsolete work promptly");
     require(preview.error().empty(), "Forecast worker reported an error");
+    return received;
 }
 
 void compare(const PlanetSystem& source) {
@@ -25,7 +27,8 @@ void compare(const PlanetSystem& source) {
     while (!reference.isComplete()) reference.advance(1s);
     AsyncTrajectoryPreview actual;
     actual.begin(source);
-    finish(actual);
+    require(finish(actual), "New forecast samples did not signal geometry invalidation");
+    require(!actual.advance(), "Unchanged forecast signaled new geometry");
     require(actual.paths.size() == reference.paths.size(), "Forecast lost original body identities");
     for (std::size_t i = 0; i < reference.paths.size(); ++i) {
         require(actual.paths[i].size() == reference.paths[i].size(), "Forecast lost samples");

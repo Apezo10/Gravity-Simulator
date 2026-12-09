@@ -39,6 +39,10 @@ target_compile_definitions(vectors PRIVATE SIM_FONT_PATH="${CMAKE_CURRENT_SOURCE
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(preview_geometry_tests tests/preview_geometry.cpp)
+    target_link_libraries(preview_geometry_tests PRIVATE simulation SFML::Graphics)
+    add_test(NAME preview_geometry COMMAND preview_geometry_tests)
+    set_tests_properties(preview_geometry PROPERTIES TIMEOUT 30)
     add_executable(experiment_controls_tests tests/experiment_controls.cpp)
     target_link_libraries(experiment_controls_tests PRIVATE simulation Threads::Threads)
     add_test(NAME experiment_controls COMMAND experiment_controls_tests)
