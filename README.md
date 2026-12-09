@@ -124,6 +124,11 @@ velocity within +/-1e8 m/s, radius from 1e-3 to 1e15 m, and mass from 1e-12 to
 a scene that has evolved beyond these limits fails without replacing the previous
 save.
 
+Asteroid launches enforce those same position and velocity limits before preview
+or commit. An invalid launch is cancelled with a HUD message: pan closer to the
+origin for an out-of-range position, or retry with a shorter drag for excessive
+velocity. Rejection preserves the scene and undo history.
+
 ## Checks
 
 GitHub Actions builds the application and runs all tests from a fresh checkout

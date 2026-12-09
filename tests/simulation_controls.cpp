@@ -13,10 +13,99 @@ void require(bool condition, const char* message) {
     }
 }
 
+void checkLaunchValidation() {
+    PlanetSystem initial;
+    initial.setBodies({Planet(0, 0, 0, 0, 1, 1)});
+    const double infinity = std::numeric_limits<double>::infinity();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double outsidePosition = std::nextafter(InputLimits::maxPosition, infinity);
+    const double outsideVelocity = std::nextafter(InputLimits::maxVelocity, infinity);
+
+    for (bool paused : {false, true}) {
+        SimulationSession session(initial);
+        session.paused = paused;
+        session.addAsteroid(1e12, 0); // A rejection must preserve an existing undo action.
+        session.selected = 1;
+        session.following = true;
+        const auto baseline = session.getAccuracyBaselineBodies();
+        const auto interval = session.accuracyInterval();
+        const auto revision = session.stateRevision();
+        const auto unchanged = [&] {
+            require(session.system.getBodies().size() == 2 && session.trails.size() == 2 &&
+                session.trails[0].count == 1 && session.trails[1].count == 1 &&
+                session.elapsedSeconds == 0 && session.paused == paused &&
+                session.selected == 1 && session.following && session.canUndo() &&
+                session.getAccuracyBaselineBodies() == baseline && session.accuracyInterval() == interval,
+                "Rejected launch changed experiment state");
+            require(!session.launch && session.fileStatus.find("Launch rejected:") == 0,
+                "Rejected launch left an aiming draft or omitted the error");
+        };
+
+        for (double value : {outsidePosition, -outsidePosition, infinity, -infinity, nan}) {
+            for (bool yAxis : {false, true}) {
+                session.beginLaunch(yAxis ? 0 : value, yAxis ? value : 0);
+                session.finishLaunch();
+                unchanged();
+                session.addAsteroid(yAxis ? 0 : value, yAxis ? value : 0);
+                unchanged();
+                require(session.stateRevision() == revision,
+                    "Invalid launch start or direct insertion changed the revision");
+            }
+        }
+
+        for (double value : {outsideVelocity, -outsideVelocity, infinity, -infinity, nan}) {
+            for (bool yAxis : {false, true}) {
+                session.addAsteroid(2e12, 0, yAxis ? 0 : value, yAxis ? value : 0);
+                unchanged();
+                session.beginLaunch(2e12, 0);
+                require(session.fileStatus.empty(), "Valid retry retained a rejection message");
+                // Values exceeding the limit even after conversion to m/s.
+                const double drag = value / AsteroidLaunch::speedPerPixel * 2;
+                session.aimLaunch(yAxis ? 0 : drag, yAxis ? drag : 0);
+                session.finishLaunch();
+                unchanged();
+            }
+        }
+
+        // Public drafts can change after aiming; commit and forecast insertion
+        // must both reject every invalid field before modifying a system.
+        for (std::size_t field = 0; field < 6; ++field) {
+            session.beginLaunch(2e12, 0);
+            double* fields[] = {&session.launch->x, &session.launch->y, &session.launch->vx,
+                &session.launch->vy, &session.launch->radius, &session.launch->mass};
+            *fields[field] = nan;
+            PlanetSystem forecast = initial;
+            require(!session.launch->addTo(forecast) && forecast.getBodies().size() == 1,
+                "Invalid launch entered forecast physics");
+            session.finishLaunch();
+            unchanged();
+        }
+        require(session.undo() && session.system.getBodies().size() == 1 && !session.canUndo(),
+            "Rejected launches added undo entries or consumed the previous action");
+    }
+
+    for (double sign : {-1.0, 1.0}) {
+        SimulationSession session(initial);
+        session.beginLaunch(sign * InputLimits::maxPosition, -sign * InputLimits::maxPosition);
+        session.aimLaunch(sign * InputLimits::maxVelocity / AsteroidLaunch::speedPerPixel,
+            sign * InputLimits::maxVelocity / AsteroidLaunch::speedPerPixel);
+        require(session.launch.has_value(), "Launch at supported limits was rejected");
+        session.finishLaunch();
+        const auto& body = session.system.getBodies().back();
+        require(session.system.getBodies().size() == 2 &&
+            body.getX() == sign * InputLimits::maxPosition &&
+            body.getY() == -sign * InputLimits::maxPosition &&
+            body.getXVelocity() == sign * InputLimits::maxVelocity &&
+            body.getYVelocity() == -sign * InputLimits::maxVelocity,
+            "Launch at supported limits was changed or not committed");
+    }
+}
+
 int main() {
 
 
     try {
+        checkLaunchValidation();
         PlanetSystem initial;
         initial.setBodies({
                 Planet(0, 0, 2, -3, 1, 1)});

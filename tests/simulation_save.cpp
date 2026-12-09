@@ -18,6 +18,30 @@ int main() {
     try {
         std::filesystem::create_directories(directory);
         const auto path = directory / "scene.json";
+        {
+            PlanetSystem empty;
+            SimulationSession launchSession(empty);
+            const double outside = std::nextafter(InputLimits::maxPosition,
+                std::numeric_limits<double>::infinity());
+            launchSession.beginLaunch(outside, 0);
+            launchSession.finishLaunch();
+            launchSession.beginLaunch(0, 0);
+            launchSession.aimLaunch(1e9, 0);
+            launchSession.finishLaunch();
+            launchSession.addAsteroid(0, outside);
+            require(launchSession.system.getBodies().empty(), "Rejected launch added an unsavable body");
+            launchSession.beginLaunch(InputLimits::maxPosition, -InputLimits::maxPosition);
+            launchSession.aimLaunch(InputLimits::maxVelocity / AsteroidLaunch::speedPerPixel,
+                InputLimits::maxVelocity / AsteroidLaunch::speedPerPixel);
+            launchSession.finishLaunch();
+            std::string error;
+            require(saveSimulation(launchSession, path, error), "Launch validation left scene unsavable");
+            SimulationSession restored(empty);
+            require(loadSimulation(restored, path, error) && restored.system.getBodies().size() == 1 &&
+                restored.system.getBodies()[0].getX() == InputLimits::maxPosition &&
+                restored.system.getBodies()[0].getYVelocity() == -InputLimits::maxVelocity,
+                "Boundary launch did not round trip after rejected attempts");
+        }
         PlanetSystem initial;
         initial.setBodies({Planet(-1.2345678901234567e11, 2e12, 3.141592653589793, -4000,
             1234, 1e25, BodyColor(1, 128, 255), true, "Black hole \"A\"\n\\"),

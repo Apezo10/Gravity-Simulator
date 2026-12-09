@@ -14,8 +14,18 @@ struct AsteroidLaunch {
     double vx = 0, vy = 0;
     double radius = 1000.0, mass = 1.0e12;
 
-    void addTo(PlanetSystem& system) const {
+    std::optional<std::size_t> invalidField() const {
+        const double values[] = {x, y, vx, vy, radius, mass};
+        for (std::size_t field = 0; field < 6; ++field) {
+            if (!InputLimits::valid(field, values[field])) return field;
+        }
+        return std::nullopt;
+    }
+
+    bool addTo(PlanetSystem& system) const {
+        if (invalidField()) return false;
         system.addAsteroid(x, y, vx, vy, radius, mass);
+        return true;
     }
 };
 
@@ -45,6 +55,15 @@ class SimulationSession {
         bool following;
     };
     std::deque<UndoState> undoHistory;
+
+    bool validateLaunch(const AsteroidLaunch& draft) {
+        const auto field = draft.invalidField();
+        if (!field) return true;
+        fileStatus = std::string("Launch rejected: ") + InputLimits::error(*field);
+        if (*field < 2) fileStatus += "\nPan closer to the origin and try again.";
+        else if (*field < 4) fileStatus += "\nUse a shorter drag and try again.";
+        return false;
+    }
 
     void rememberUndo() {
         undoHistory.push_back({system, timing, stepsSinceTrailSample, selected, elapsedSeconds, following});
@@ -263,9 +282,12 @@ public:
     }
 
     void addAsteroid(double x, double y, double vx = 0, double vy = 0) {
+        const AsteroidLaunch draft{x, y, vx, vy, launchRadius, launchMass};
+        if (!validateLaunch(draft)) return;
         rememberUndo();
         ++revision;
-        system.addAsteroid(x, y, vx, vy, launchRadius, launchMass);
+        draft.addTo(system);
+        fileStatus.clear();
         accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
         ++conservationInterval;
         trails.emplace_back();
@@ -273,7 +295,13 @@ public:
     }
 
     void beginLaunch(double x, double y) {
-        launch = AsteroidLaunch{x, y, 0, 0, launchRadius, launchMass};
+        const AsteroidLaunch draft{x, y, 0, 0, launchRadius, launchMass};
+        if (!validateLaunch(draft)) {
+            if (launch) cancelLaunch();
+            return;
+        }
+        launch = draft;
+        fileStatus.clear();
         ++revision;
     }
 
@@ -281,8 +309,14 @@ public:
         if (!launch) return;
 
         // Screen Y points down; world Y points up. Speed is independent of zoom.
-        launch->vx = dx * AsteroidLaunch::speedPerPixel;
-        launch->vy = -dy * AsteroidLaunch::speedPerPixel;
+        auto draft = *launch;
+        draft.vx = dx * AsteroidLaunch::speedPerPixel;
+        draft.vy = -dy * AsteroidLaunch::speedPerPixel;
+        if (!validateLaunch(draft)) {
+            cancelLaunch();
+            return;
+        }
+        launch = draft;
         ++revision;
     }
 
@@ -293,9 +327,16 @@ public:
 
     void finishLaunch() {
         if (!launch) return;
+        // Recheck at commit as well as before forecasting a draft. Rejection
+        // must not consume undo history or change trails/conservation state.
+        if (!validateLaunch(*launch)) {
+            cancelLaunch();
+            return;
+        }
 
         rememberUndo();
         launch->addTo(system);
+        fileStatus.clear();
         accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
         ++conservationInterval;
         trails.emplace_back();
