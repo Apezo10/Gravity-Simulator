@@ -5,6 +5,7 @@
 #include <optional>
 #include <memory>
 #include <deque>
+#include <utility>
 #include "input_limits.hpp"
 #include "accuracy_stats.hpp"
 
@@ -31,6 +32,7 @@ struct AsteroidLaunch {
 
 // Application state independent of the window and keyboard bindings.
 class SimulationSession {
+    friend struct SimulationSessionTestAccess;
     std::vector<Planet> initialBodies;
     bool initialAccuracyLimited = false;
     SimulationTiming timing;
@@ -134,6 +136,9 @@ public:
     // by its batch. Existing trails, reset bodies and UI state stay on the UI.
     class Advance {
         friend class SimulationSession;
+        const SimulationSession* owner;
+        const std::uint64_t sourceRevision;
+        const SimulationTiming sourceTiming;
         PlanetSystem system;
         SimulationTiming timing;
         int stepsSinceTrailSample;
@@ -151,13 +156,34 @@ public:
         std::vector<TrailUpdate> trailUpdates;
 
         explicit Advance(const SimulationSession& source)
-            : system(source.system), timing(source.timing),
+            : owner(&source), sourceRevision(source.revision), sourceTiming(source.timing),
+              system(source.system), timing(source.timing),
               stepsSinceTrailSample(source.stepsSinceTrailSample), revision(source.revision),
               accuracyBaseline(source.accuracyBaseline), conservationInterval(source.conservationInterval),
               speedQuarters(source.speedQuarters), elapsedSeconds(source.elapsedSeconds),
               selected(source.selected) {}
 
     public:
+        Advance(const Advance&) = delete;
+        Advance& operator=(const Advance&) = delete;
+        Advance& operator=(Advance&&) = delete;
+        Advance(Advance&& other) noexcept
+            : owner(std::exchange(other.owner, nullptr)), sourceRevision(other.sourceRevision),
+              sourceTiming(other.sourceTiming),
+              system(std::move(other.system)), timing(other.timing),
+              stepsSinceTrailSample(other.stepsSinceTrailSample), revision(other.revision),
+              accuracyBaseline(std::move(other.accuracyBaseline)),
+              conservationInterval(other.conservationInterval), speedQuarters(other.speedQuarters),
+              elapsedSeconds(other.elapsedSeconds), selected(other.selected),
+              trailUpdates(std::move(other.trailUpdates)) {}
+
+        bool isCurrentFor(const SimulationSession& session) const {
+            // Fractional ticks can change without moving bodies. Check timing
+            // directly so those changes don't invalidate render geometry caches.
+            return owner == &session && sourceRevision == session.revision &&
+                sourceTiming == session.timing;
+        }
+
         void stepOnce(const SimulationCancellation& cancellation = {}) {
             stepPhysics(*this, cancellation,
                 [this](std::size_t survivor, std::size_t removed) {
@@ -187,17 +213,43 @@ public:
         }
     };
 
+private:
     PlanetSystem system;
     std::vector<OrbitTrail> trails;
     bool paused = false;
+    std::optional<std::size_t> selected;
+    double elapsedSeconds = 0;
+    std::optional<AsteroidLaunch> launch;
+
+public:
+    // Presentation preferences do not affect integration and survive commits.
     bool following = false;
     bool showPerformance = false;
     bool showAccuracy = false;
     bool showHelp = false;
-    std::optional<std::size_t> selected;
-    double elapsedSeconds = 0;
-    std::optional<AsteroidLaunch> launch;
     std::string fileStatus;
+
+    const PlanetSystem& getSystem() const { return system; }
+    const std::vector<OrbitTrail>& getTrails() const { return trails; }
+    std::optional<std::size_t> selectedBody() const { return selected; }
+    double elapsedTime() const { return elapsedSeconds; }
+    bool isPaused() const { return paused; }
+    const std::optional<AsteroidLaunch>& pendingLaunch() const { return launch; }
+
+    void setPaused(bool enabled) {
+        if (paused == enabled) return;
+        paused = enabled;
+        ++revision;
+    }
+
+    // Invalid picks clear selection; callers cannot retain an out-of-range index.
+    void selectBody(std::optional<std::size_t> index) {
+        if (index && *index >= system.getBodies().size()) index.reset();
+        if (selected == index) return;
+        selected = index;
+        if (!selected) following = false;
+        ++revision;
+    }
 
     // Loaded bodies become the reset point; rebuild transient state and caches.
     void restore(const std::vector<Planet>& bodies, double elapsed, int quarters,
@@ -215,6 +267,10 @@ public:
         initialAccuracyLimited(initial.accuracyLimitReached()) {
         reset();
     }
+
+    SimulationSession(const SimulationSession&) = default;
+    // Replacing a live session must go through restore(), which invalidates work.
+    SimulationSession& operator=(const SimulationSession&) = delete;
 
     double speed() const {
         return speedQuarters / 4.0;
@@ -234,11 +290,17 @@ public:
     }
 
     void faster() {
-        speedQuarters = std::min(16, speedQuarters * 2);
+        const int next = std::min(16, speedQuarters * 2);
+        if (next == speedQuarters) return;
+        speedQuarters = next;
+        ++revision;
     }
 
     void slower() {
-        speedQuarters = std::max(1, speedQuarters / 2);
+        const int next = std::max(1, speedQuarters / 2);
+        if (next == speedQuarters) return;
+        speedQuarters = next;
+        ++revision;
     }
 
     double asteroidMass() const { return launchMass; }
@@ -407,8 +469,10 @@ public:
 
     // Replay events in physics order: a merge must clear/remap its trails
     // between the samples before and after contact. No old history is copied.
-    // The caller must first reject obsolete results (reset/load/launch/etc.).
-    void acceptAdvance(Advance&& completed) {
+    // Reject stale, foreign, moved-from, and already consumed work at the
+    // mutation boundary, even if a caller forgets its own cancellation checks.
+    bool acceptAdvance(Advance&& completed) {
+        if (!completed.isCurrentFor(*this)) return false;
         const bool hasMerges = std::any_of(completed.trailUpdates.begin(), completed.trailUpdates.end(),
             [](const auto& update) { return update.isMerge; });
         std::vector<std::size_t> survivors;
@@ -443,6 +507,8 @@ public:
         conservationInterval = completed.conservationInterval;
         elapsedSeconds = completed.elapsedSeconds;
         selected = completed.selected;
+        completed.owner = nullptr;
+        return true;
     }
 
     void advance(std::int64_t microseconds, const SimulationCancellation& cancellation = {}) {

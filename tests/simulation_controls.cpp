@@ -1,3 +1,4 @@
+#include "session_test_access.hpp"
 #include "simulation_session.hpp"
 #include "performance_stats.hpp"
 #include "trajectory_preview.hpp"
@@ -23,21 +24,21 @@ void checkLaunchValidation() {
 
     for (bool paused : {false, true}) {
         SimulationSession session(initial);
-        session.paused = paused;
+        session.setPaused(paused);
         session.addAsteroid(1e12, 0); // A rejection must preserve an existing undo action.
-        session.selected = 1;
+        session.selectBody(1);
         session.following = true;
         const auto baseline = session.getAccuracyBaselineBodies();
         const auto interval = session.accuracyInterval();
         const auto revision = session.stateRevision();
         const auto unchanged = [&] {
-            require(session.system.getBodies().size() == 2 && session.trails.size() == 2 &&
-                session.trails[0].count == 1 && session.trails[1].count == 1 &&
-                session.elapsedSeconds == 0 && session.paused == paused &&
-                session.selected == 1 && session.following && session.canUndo() &&
+            require(session.getSystem().getBodies().size() == 2 && session.getTrails().size() == 2 &&
+                session.getTrails()[0].count == 1 && session.getTrails()[1].count == 1 &&
+                session.elapsedTime() == 0 && session.isPaused() == paused &&
+                session.selectedBody() == 1 && session.following && session.canUndo() &&
                 session.getAccuracyBaselineBodies() == baseline && session.accuracyInterval() == interval,
                 "Rejected launch changed experiment state");
-            require(!session.launch && session.fileStatus.find("Launch rejected:") == 0,
+            require(!session.pendingLaunch() && session.fileStatus.find("Launch rejected:") == 0,
                 "Rejected launch left an aiming draft or omitted the error");
         };
 
@@ -71,16 +72,16 @@ void checkLaunchValidation() {
         // must both reject every invalid field before modifying a system.
         for (std::size_t field = 0; field < 6; ++field) {
             session.beginLaunch(2e12, 0);
-            double* fields[] = {&session.launch->x, &session.launch->y, &session.launch->vx,
-                &session.launch->vy, &session.launch->radius, &session.launch->mass};
+            double* fields[] = {&SimulationSessionTestAccess::launch(session)->x, &SimulationSessionTestAccess::launch(session)->y, &SimulationSessionTestAccess::launch(session)->vx,
+                &SimulationSessionTestAccess::launch(session)->vy, &SimulationSessionTestAccess::launch(session)->radius, &SimulationSessionTestAccess::launch(session)->mass};
             *fields[field] = nan;
             PlanetSystem forecast = initial;
-            require(!session.launch->addTo(forecast) && forecast.getBodies().size() == 1,
+            require(!session.pendingLaunch()->addTo(forecast) && forecast.getBodies().size() == 1,
                 "Invalid launch entered forecast physics");
             session.finishLaunch();
             unchanged();
         }
-        require(session.undo() && session.system.getBodies().size() == 1 && !session.canUndo(),
+        require(session.undo() && session.getSystem().getBodies().size() == 1 && !session.canUndo(),
             "Rejected launches added undo entries or consumed the previous action");
     }
 
@@ -89,10 +90,10 @@ void checkLaunchValidation() {
         session.beginLaunch(sign * InputLimits::maxPosition, -sign * InputLimits::maxPosition);
         session.aimLaunch(sign * InputLimits::maxVelocity / AsteroidLaunch::speedPerPixel,
             sign * InputLimits::maxVelocity / AsteroidLaunch::speedPerPixel);
-        require(session.launch.has_value(), "Launch at supported limits was rejected");
+        require(session.pendingLaunch().has_value(), "Launch at supported limits was rejected");
         session.finishLaunch();
-        const auto& body = session.system.getBodies().back();
-        require(session.system.getBodies().size() == 2 &&
+        const auto& body = session.getSystem().getBodies().back();
+        require(session.getSystem().getBodies().size() == 2 &&
             body.getX() == sign * InputLimits::maxPosition &&
             body.getY() == -sign * InputLimits::maxPosition &&
             body.getXVelocity() == sign * InputLimits::maxVelocity &&
@@ -129,8 +130,8 @@ int main() {
                 session.advance(10000);
             }
 
-            require(session.elapsedSeconds == 108000 * session.speed(), "Incorrect simulation speed");
-            require(session.system.getBodies()[0].getX() == 2 * session.elapsedSeconds,
+            require(session.elapsedTime() == 108000 * session.speed(), "Incorrect simulation speed");
+            require(session.getSystem().getBodies()[0].getX() == 2 * session.elapsedTime(),
                 "Speed changed physics step behavior");
         }
 
@@ -140,37 +141,37 @@ int main() {
         session.beginLaunch(1e12, 2e12);
         session.aimLaunch(100, -50);
         session.advance(1000000);
-        require(session.elapsedSeconds == 0 && !session.paused,
+        require(session.elapsedTime() == 0 && !session.isPaused(),
             "Aiming advanced time or changed pause state");
-        require(session.system.getBodies().size() == 1,
+        require(session.getSystem().getBodies().size() == 1,
             "Aiming added a body before release");
 
         session.finishLaunch();
-        const auto& asteroid = session.system.getBodies().back();
+        const auto& asteroid = session.getSystem().getBodies().back();
         require(asteroid.getX() == 1e12 && asteroid.getY() == 2e12,
             "Launch position changed");
         require(asteroid.getXVelocity() == 30000 && asteroid.getYVelocity() == 15000,
             "Drag direction or speed was incorrect");
-        require(session.trails.size() == 2 && !session.launch,
+        require(session.getTrails().size() == 2 && !session.pendingLaunch(),
             "Launch did not initialize its trail or clear aiming");
         session.finishLaunch();
-        require(session.system.getBodies().size() == 2, "Release launched twice");
+        require(session.getSystem().getBodies().size() == 2, "Release launched twice");
 
-        session.paused = true;
+        session.setPaused(true);
         session.beginLaunch(3e12, 0);
         session.cancelLaunch();
         session.finishLaunch();
-        require(session.system.getBodies().size() == 2 && session.paused,
+        require(session.getSystem().getBodies().size() == 2 && session.isPaused(),
             "Cancel launched a body or changed pause state");
 
         session.beginLaunch(3e12, 0);
         session.finishLaunch();
-        require(session.system.getBodies().back().getXVelocity() == 0 && session.paused,
+        require(session.getSystem().getBodies().back().getXVelocity() == 0 && session.isPaused(),
             "A click should launch at rest and preserve pause");
 
         session.beginLaunch(4e12, 0);
         session.reset();
-        require(!session.launch, "Reset left an unfinished launch");
+        require(!session.pendingLaunch(), "Reset left an unfinished launch");
 
         {
             SimulationSession configured(initial);
@@ -182,9 +183,9 @@ int main() {
             const auto revision = configured.stateRevision();
             configured.setLaunchProperties(1e26, 1e7);
             require(configured.stateRevision() > revision &&
-                configured.launch->mass == 1e26 && configured.launch->radius == 1e7,
+                configured.pendingLaunch()->mass == 1e26 && configured.pendingLaunch()->radius == 1e7,
                 "Aiming property change did not invalidate the forecast");
-            require(configured.launch->vx == 30000 && configured.launch->vy == 15000,
+            require(configured.pendingLaunch()->vx == 30000 && configured.pendingLaunch()->vy == 15000,
                 "Changing properties altered aim");
             const auto unchangedRevision = configured.stateRevision();
             configured.setLaunchProperties(0, 1);
@@ -194,26 +195,26 @@ int main() {
             require(configured.stateRevision() == unchangedRevision,
                 "Invalid properties changed launch state");
 
-            PlanetSystem forecastSystem = configured.system;
-            configured.launch->addTo(forecastSystem);
+            PlanetSystem forecastSystem = configured.getSystem();
+            configured.pendingLaunch()->addTo(forecastSystem);
             TrajectoryPreview preview;
             preview.begin(forecastSystem);
             configured.finishLaunch();
-            const auto& body = configured.system.getBodies().back();
+            const auto& body = configured.getSystem().getBodies().back();
             require(body.getMass() == 1e26 && body.getRadius() == 1e7,
                 "Launched body ignored configured properties");
-            require(configured.trails.size() == configured.system.getBodies().size(),
+            require(configured.getTrails().size() == configured.getSystem().getBodies().size(),
                 "Configured launch lost trail alignment");
             preview.advance(std::chrono::seconds(1), 12);
             require(preview.paths.back().size() == 1, "Configured forecast did not generate a sample");
-            for (int i = 0; i < 12; ++i) configured.system.update(PHYSICS_STEP_SECONDS);
-            const auto& actual = configured.system.getBodies().back();
+            for (int i = 0; i < 12; ++i) SimulationSessionTestAccess::system(configured).update(PHYSICS_STEP_SECONDS);
+            const auto& actual = configured.getSystem().getBodies().back();
             require(preview.paths.back()[0].x == actual.getX() &&
                 preview.paths.back()[0].y == actual.getY(),
                 "Configured launch diverged from its forecast");
 
             configured.beginLaunch(3e12, 0);
-            require(configured.launch->mass == 1e26 && configured.launch->radius == 1e7,
+            require(configured.pendingLaunch()->mass == 1e26 && configured.pendingLaunch()->radius == 1e7,
                 "Next launch lost settings");
             configured.cancelLaunch();
             configured.reset();
@@ -238,25 +239,25 @@ int main() {
 
         // Partial tick survives pause.
         session.advance(10000);
-        session.paused = true;
+        session.setPaused(true);
         session.advance(30000000);
-        require(session.elapsedSeconds == 0 && session.trails[0].count == 1, "Pause advanced state");
-        session.paused = false;
+        require(session.elapsedTime() == 0 && session.getTrails()[0].count == 1, "Pause advanced state");
+        session.setPaused(false);
         session.advance(10000);
-        require(session.elapsedSeconds == 1800, "Resume lost partial tick or caught up paused time");
+        require(session.elapsedTime() == 1800, "Resume lost partial tick or caught up paused time");
         session.addAsteroid(1e12, 1e12);
-        session.selected = 1;
+        session.selectBody(1);
         session.following = true;
         session.faster();
-        session.paused = true;
+        session.setPaused(true);
         session.reset();
-        require(session.system.getBodies().size() == 1 && session.system.getBodies()[0].getX() == 0,
+        require(session.getSystem().getBodies().size() == 1 && session.getSystem().getBodies()[0].getX() == 0,
             "Reset did not restore initial bodies");
-        require(session.trails.size() == 1 && session.trails[0].count == 1 &&
-            !session.selected && !session.following && !session.paused &&
-            session.speed() == 1 && session.elapsedSeconds == 0, "Reset left stale state");
+        require(session.getTrails().size() == 1 && session.getTrails()[0].count == 1 &&
+            !session.selectedBody() && !session.following && !session.isPaused() &&
+            session.speed() == 1 && session.elapsedTime() == 0, "Reset left stale state");
         session.advance(10000);
-        require(session.elapsedSeconds == 0, "Reset retained fractional time");
+        require(session.elapsedTime() == 0, "Reset retained fractional time");
 
 
         for (int i = 0; i < 20; ++i) {
@@ -276,19 +277,19 @@ int main() {
         colliding.setBodies({Planet(0, 0, 0, 0, 1, 1), Planet(0, 0, 0, 0, 1, 1),
                 Planet(1e12, 0, 0, 0, 1, 1)});
         SimulationSession merging(colliding);
-        merging.selected = 1;
+        merging.selectBody(1);
         merging.following = true;
         merging.advance(20000);
-        require(merging.selected == 0 && merging.following && merging.trails.size() == 2,
+        require(merging.selectedBody() == 0 && merging.following && merging.getTrails().size() == 2,
             "Selection did not follow merged body");
         merging.reset();
-        merging.selected = 2;
+        merging.selectBody(2);
         merging.advance(20000);
-        require(merging.selected == 1, "Selection index did not track removal");
+        require(merging.selectedBody() == 1, "Selection index did not track removal");
         PlanetSystem diagnosticSystem;
         diagnosticSystem.setBodies({Planet(-1, 0, 3, 0, 2, 2), Planet(1, 0, -1, 0, 2, 2)});
         SimulationSession diagnostics(diagnosticSystem);
-        const auto before = measureAccuracy(diagnostics.system.getBodies());
+        const auto before = measureAccuracy(diagnostics.getSystem().getBodies());
         const auto balanced = measureAccuracy({Planet(-10, 0, 3, 4, 1, 2),
             Planet(10, 0, -3, -4, 1, 2)});
         require(balanced.momentumX == 0 && balanced.momentumY == 0 && balanced.momentumScale == 20,
@@ -309,18 +310,18 @@ int main() {
         require(std::abs(before.energy - (10 - 2 * G)) < 1e-12 && before.momentumX == 4,
             "Energy or momentum diagnostics incorrect");
         diagnostics.advance(20000);
-        require(diagnostics.system.getCollisionKineticLoss() == 8,
+        require(diagnostics.getSystem().getCollisionKineticLoss() == 8,
             "Inelastic collision kinetic loss incorrect");
-        require(measureAccuracy(*diagnostics.getAccuracyBaselineBodies()).energy == measureAccuracy(diagnostics.system.getBodies()).energy,
+        require(measureAccuracy(*diagnostics.getAccuracyBaselineBodies()).energy == measureAccuracy(diagnostics.getSystem().getBodies()).energy,
             "Merge energy jump was counted as numerical drift");
         diagnostics.addAsteroid(1e12, 0, 100, 0);
-        require(measureAccuracy(*diagnostics.getAccuracyBaselineBodies()).energy == measureAccuracy(diagnostics.system.getBodies()).energy,
+        require(measureAccuracy(*diagnostics.getAccuracyBaselineBodies()).energy == measureAccuracy(diagnostics.getSystem().getBodies()).energy,
             "Launch energy was counted as numerical drift");
-        require(measureMomentumDrift(measureAccuracy(diagnostics.system.getBodies()),
+        require(measureMomentumDrift(measureAccuracy(diagnostics.getSystem().getBodies()),
             measureAccuracy(*diagnostics.getAccuracyBaselineBodies())).magnitude == 0,
             "Launch momentum was counted as numerical drift");
         diagnostics.reset();
-        require(diagnostics.system.getCollisionKineticLoss() == 0,
+        require(diagnostics.getSystem().getCollisionKineticLoss() == 0,
             "Reset retained collision energy loss");
         require(measureAccuracy({}).energy == 0 && measureAccuracy({}).energyScale == 0,
             "Empty system diagnostics invalid");

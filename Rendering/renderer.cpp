@@ -39,12 +39,12 @@ namespace {
             const PerformanceStats& performance, const string& previewError, bool previewLimited, bool stepping) {
             char row[320];
             snprintf(row, sizeof(row), "%s | %.2gx | Day %.2f | %zu bodies\n",
-                session.launch ? "Aiming" : (session.paused ? "Paused" : "Running"), session.speed(),
-                session.elapsedSeconds / 86400.0, session.system.getBodies().size());
+                session.pendingLaunch() ? "Aiming" : (session.isPaused() ? "Paused" : "Running"), session.speed(),
+                session.elapsedTime() / 86400.0, session.getSystem().getBodies().size());
             contents = row;
-            if (session.system.accuracyLimitReached()) {
+            if (session.getSystem().accuracyLimitReached()) {
                 contents += "WARNING: Accuracy limit reached; results may be unreliable.\n";
-                contents += session.system.usesFineSteps()
+                contents += session.getSystem().usesFineSteps()
                     ? "Fine steps also have a limit. Reset/load a less extreme scene.\n"
                     : "Press P for fine steps; restart/load known-good initial conditions.\n";
             }
@@ -52,7 +52,7 @@ namespace {
             contents += session.showHelp ? "F1: hide help | Space: pause | N: step (paused)\n"
                 : "F1: show help | Space: pause | N: step (paused)\n";
             if (session.showHelp) {
-                contents += session.system.usesFineSteps()
+                contents += session.getSystem().usesFineSteps()
                     ? "P: integration = Fine (up to 16384 substeps)\n"
                     : "P: integration = Standard (up to 4096 substeps)\n";
                 contents += "Up/Down: speed | R: reset | Home: fit all bodies\n"
@@ -62,7 +62,7 @@ namespace {
                     "F3: performance | F4: accuracy | F5: save | F9: load\n"
                     "Q/E: mass /10 or x10 | Z/X: radius /2 or x2\n";
             } else {
-                contents += session.system.usesFineSteps() ? "Integration: Fine | " : "Integration: Standard | ";
+                contents += session.getSystem().usesFineSteps() ? "Integration: Fine | " : "Integration: Standard | ";
                 contents += "F2: edit selected body | Ctrl+Z: undo\n";
             }
             snprintf(row, sizeof(row), "Next launch: %.3e kg | Radius: %.3e m\n",
@@ -119,19 +119,19 @@ namespace {
                 contents += row;
             }
 
-            if (session.paused || session.launch) {
+            if (session.isPaused() || session.pendingLaunch()) {
                 contents += "Dotted forecast: up to 90 days, including merges\n";
             }
 
-            if (session.launch) {
+            if (session.pendingLaunch()) {
                 snprintf(row, sizeof(row), "Launch: %.1f km/s | Release: launch | Esc: cancel\n",
-                    hypot(session.launch->vx, session.launch->vy) / 1000.0);
+                    hypot(session.pendingLaunch()->vx, session.pendingLaunch()->vy) / 1000.0);
                 contents += row;
             }
 
 
-            if (session.selected && *session.selected < session.system.getBodies().size()) {
-                const auto& body = session.system.getBodies()[*session.selected];
+            if (session.selectedBody() && *session.selectedBody() < session.getSystem().getBodies().size()) {
+                const auto& body = session.getSystem().getBodies()[*session.selectedBody()];
                 contents += "\n" + body.getName() + (session.following ? " (following)\n" : "\n");
                 snprintf(row, sizeof(row), "Mass: %.3e kg | Speed: %.2f km/s\nPosition: (%.3e, %.3e) m",
                     body.getMass(), hypot(body.getXVelocity(), body.getYVelocity()) / 1000.0,
@@ -147,7 +147,7 @@ namespace {
                     bounds.size.x + 18, bounds.size.y + 18});
             window.draw(background);
             window.draw(text);
-            if (session.paused && !session.launch) {
+            if (session.isPaused() && !session.pendingLaunch()) {
                 if (const auto bounds = stepButtonBounds(window.getSize())) {
                     stepBackground.setPosition(bounds->position);
                     stepBackground.setSize(bounds->size);
@@ -203,7 +203,7 @@ struct Renderer::Impl {
 
     void drawPreview(sf::RenderWindow& window, const SimulationSession& session,
         const Camera& camera) {
-        if (!session.paused && !session.launch) {
+        if (!session.isPaused() && !session.pendingLaunch()) {
             if (previewReady) preview.cancel();
             previewReady = false;
             retainedPreviewPaths.clear();
@@ -211,23 +211,23 @@ struct Renderer::Impl {
             return;
         }
 
-        const bool launching = session.launch.has_value();
+        const bool launching = session.pendingLaunch().has_value();
         const bool modeChanged = launching != previewWasLaunching;
         const bool stateChanged = previewRevision != session.stateRevision();
 
         // Replace outdated forecasts at most ten times a second while aiming.
         // Keep the previous aiming path until replacement samples are ready.
         const bool propertiesChanged = launching && !previewBodies.empty() &&
-            (previewBodies.back().getMass() != session.launch->mass ||
-             previewBodies.back().getRadius() != session.launch->radius);
+            (previewBodies.back().getMass() != session.pendingLaunch()->mass ||
+             previewBodies.back().getRadius() != session.pendingLaunch()->radius);
         const bool refreshDue = propertiesChanged || !launching ||
             previewRefresh.getElapsedTime().asMilliseconds() >= 100;
 
         if (!previewReady || modeChanged || (stateChanged && refreshDue)) {
-            PlanetSystem forecast = session.system;
+            PlanetSystem forecast = session.getSystem();
 
-            if (session.launch) {
-                const auto& launch = *session.launch;
+            if (session.pendingLaunch()) {
+                const auto& launch = *session.pendingLaunch();
                 launch.addTo(forecast);
             }
 
@@ -251,14 +251,14 @@ struct Renderer::Impl {
 
         const auto& visiblePaths = retainedPreviewPaths.empty() ? preview.paths : retainedPreviewPaths;
         previewBatch.draw(window, previewBodies, visiblePaths, camera, previewGeometryRevision,
-            session.selected, launching);
+            session.selectedBody(), launching);
     }
 
     void drawLaunch(sf::RenderWindow& window, const SimulationSession& session,
         const Camera& camera) {
-        if (!session.launch) return;
+        if (!session.pendingLaunch()) return;
 
-        const auto& launch = *session.launch;
+        const auto& launch = *session.pendingLaunch();
         const auto start = camera.toScreen(launch.x, launch.y);
         const sf::Vector2f direction(
             static_cast<float>(launch.vx / AsteroidLaunch::speedPerPixel),
@@ -308,11 +308,11 @@ struct Renderer::Impl {
     }
 
     void drawSelection(sf::RenderWindow& window, const SimulationSession& session, const Camera& camera) {
-        const auto& bodies = session.system.getBodies();
+        const auto& bodies = session.getSystem().getBodies();
 
 
-        if (session.selected && *session.selected < bodies.size()) {
-            const auto& body = bodies[*session.selected];
+        if (session.selectedBody() && *session.selectedBody() < bodies.size()) {
+            const auto& body = bodies[*session.selectedBody()];
             auto& planet = markers.selection(body);
             planet.setPosition(camera.toScreen(body.getX(), body.getY()));
             planet.setFillColor(sf::Color::Transparent);
@@ -325,13 +325,13 @@ struct Renderer::Impl {
     void draw(sf::RenderWindow& window, const SimulationSession& session, const Camera& camera,
         double frameMs, double physicsMs, bool stepping) {
         const auto renderStart = std::chrono::steady_clock::now();
-        const auto& bodies = session.system.getBodies();
+        const auto& bodies = session.getSystem().getBodies();
         PerformanceSample sample;
         sample.frameMs = frameMs;
         sample.physicsMs = physicsMs;
         sample.gridMs = measureMilliseconds([&] { drawGrid(window, bodies, camera); });
         sample.trailsMs = measureMilliseconds([&] {
-            drawTrails(window, bodies, session.trails, camera, session.stateRevision());
+            drawTrails(window, bodies, session.getTrails(), camera, session.stateRevision());
         });
         sample.previewMs = measureMilliseconds([&] { drawPreview(window, session, camera); });
         drawBodies(window, bodies, camera);

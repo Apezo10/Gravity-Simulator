@@ -1,3 +1,4 @@
+#include "session_test_access.hpp"
 #include "async_accuracy.hpp"
 #include <iostream>
 #include <stdexcept>
@@ -19,14 +20,14 @@ void checkDeferredBaseline(SimulationSession& session) {
     // Leave the HUD hidden while physics moves away from the interval's start.
     // Enabling it later must measure the saved bodies, not the current scene.
     session.showAccuracy = false;
-    session.paused = false;
+    session.setPaused(false);
     const auto frozen = session.getAccuracyBaselineBodies();
     const auto expected = measureAccuracy(*frozen);
     const auto initialX = frozen->front().getX();
     session.advance(40000);
     require(session.getAccuracyBaselineBodies() == frozen && frozen->front().getX() == initialX,
         "Physics changed the frozen baseline snapshot");
-    require(session.system.getBodies().front().getX() != initialX,
+    require(session.getSystem().getBodies().front().getX() != initialX,
         "Deferred baseline check did not advance the scene");
     session.showAccuracy = true;
     AsyncAccuracy worker;
@@ -61,7 +62,7 @@ int main() {
         worker.update(session);
         const auto expected = measureAccuracy(system.getBodies());
         const auto revision = session.stateRevision();
-        session.elapsedSeconds = 42;
+        SimulationSessionTestAccess::elapsed(session) = 42;
         finish(worker, session);
         require(worker.result()->accuracy.energy == expected.energy &&
             worker.result()->accuracy.momentumY == expected.momentumY,
@@ -103,7 +104,7 @@ int main() {
         std::vector<Planet> many;
         for (int i = 0; i < 10000; ++i) many.emplace_back(i * 1e6, 0, 0, 0, 1, 1);
         session.reset();
-        session.system.setBodies(std::move(many));
+        SimulationSessionTestAccess::system(session).setBodies(std::move(many));
         worker.update(session);
         session.showAccuracy = false;
         worker.update(session);
@@ -119,7 +120,7 @@ int main() {
         std::vector<Planet> baselineBodies;
         for (int i = 0; i < 10000; ++i) baselineBodies.emplace_back(i * 1e6, 0, 0, 0, 1, 1);
         session.restore(baselineBodies, 0, 4, 1e12, 1000);
-        session.system.setBodies(system.getBodies()); // Keep only the baseline scan expensive.
+        SimulationSessionTestAccess::system(session).setBodies(system.getBodies()); // Keep only the baseline scan expensive.
         worker.update(session);
         session.restore(system.getBodies(), 456, 4, 1e12, 1000);
         worker.update(session);

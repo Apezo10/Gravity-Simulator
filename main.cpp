@@ -16,17 +16,17 @@ using namespace std;
 namespace {
 
     void aimLaunch(SimulationSession& session, const Camera& camera, sf::Vector2f mouse) {
-        if (!session.launch) return;
+        if (!session.pendingLaunch()) return;
 
-        const auto start = camera.toScreen(session.launch->x, session.launch->y);
+        const auto start = camera.toScreen(session.pendingLaunch()->x, session.pendingLaunch()->y);
         session.aimLaunch(mouse.x - start.x, mouse.y - start.y);
     }
 
     void followSelectedBody(const SimulationSession& session, Camera& camera) {
 
 
-        if (session.following && session.selected) {
-            const auto& body = session.system.getBodies()[*session.selected];
+        if (session.following && session.selectedBody()) {
+            const auto& body = session.getSystem().getBodies()[*session.selectedBody()];
             camera.x = body.getX();
             camera.y = body.getY();
         }
@@ -42,7 +42,7 @@ namespace {
             session.showHelp = !session.showHelp;
             break;
             case sf::Keyboard::Key::Home:
-            if (camera.fitBodies(session.system.getBodies())) {
+            if (camera.fitBodies(session.getSystem().getBodies())) {
                 session.following = false;
                 session.cancelLaunch();
                 frameClock.restart();
@@ -70,7 +70,7 @@ namespace {
             session.showPerformance = !session.showPerformance;
             break;
             case sf::Keyboard::Key::Space:
-            session.paused = !session.paused;
+            session.setPaused(!session.isPaused());
             break;
             case sf::Keyboard::Key::Up:
             session.faster();
@@ -86,19 +86,19 @@ namespace {
             case sf::Keyboard::Key::F:
 
 
-            if (session.selected) {
+            if (session.selectedBody()) {
                 session.following = !session.following;
             }
 
             break;
             case sf::Keyboard::Key::Escape:
-            if (session.launch) {
+            if (session.pendingLaunch()) {
                 session.cancelLaunch();
                 frameClock.restart();
                 break;
             }
 
-            session.selected.reset();
+            session.selectBody(std::nullopt);
             session.following = false;
             break;
             default:
@@ -142,10 +142,10 @@ namespace {
 
                 if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift) ||
                     sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift)) {
-                    session.selected = renderer.pickBody(mouse, session.system.getBodies(), camera);
+                    session.selectBody(renderer.pickBody(mouse, session.getSystem().getBodies(), camera));
 
 
-                    if (!session.selected) {
+                    if (!session.selectedBody()) {
                         session.following = false;
                     }
                 } else {
@@ -156,7 +156,7 @@ namespace {
             }
 
 
-            if (button->button == sf::Mouse::Button::Right && !session.launch) {
+            if (button->button == sf::Mouse::Button::Right && !session.pendingLaunch()) {
                 session.following = false;
                 camera.dragging = true;
                 camera.lastMouse = window.mapPixelToCoords(button->position);
@@ -166,7 +166,7 @@ namespace {
 
         if (const auto* button = event.getIf<sf::Event::MouseButtonReleased>()) {
 
-            if (button->button == sf::Mouse::Button::Left && session.launch) {
+            if (button->button == sf::Mouse::Button::Left && session.pendingLaunch()) {
                 aimLaunch(session, camera, window.mapPixelToCoords(button->position));
                 session.finishLaunch();
                 frameClock.restart();
@@ -202,7 +202,7 @@ namespace {
         if (const auto* wheel = event.getIf<sf::Event::MouseWheelScrolled>()) {
 
 
-            if (wheel->wheel == sf::Mouse::Wheel::Vertical && !session.launch)
+            if (wheel->wheel == sf::Mouse::Wheel::Vertical && !session.pendingLaunch())
             {
                 camera.scroll(wheel->delta, window.mapPixelToCoords(wheel->position));
             }
@@ -266,7 +266,7 @@ int main(int argc, char** argv) {
 
         while (const auto event = window.pollEvent()) {
             if (const auto* mouse = event->getIf<sf::Event::MouseButtonPressed>(); mouse &&
-                mouse->button == sf::Mouse::Button::Left && session.paused && !session.launch) {
+                mouse->button == sf::Mouse::Button::Left && session.isPaused() && !session.pendingLaunch()) {
                 const auto bounds = stepButtonBounds(window.getSize());
                 if (bounds && bounds->contains(window.mapPixelToCoords(mouse->position))) {
                     if (physics.stepOnce(session)) { frameClock.restart(); elapsed = 0; }
@@ -283,7 +283,7 @@ int main(int argc, char** argv) {
             if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key &&
                 (key->code == sf::Keyboard::Key::F2 || key->code == sf::Keyboard::Key::F5 || key->code == sf::Keyboard::Key::F9)) {
                 physics.cancel();
-                if (session.launch) session.cancelLaunch();
+                if (session.pendingLaunch()) session.cancelLaunch();
                 camera.dragging = false;
                 bool loaded = false;
                 if (key->code == sf::Keyboard::Key::F2) showBodyEditor(window, font, session);
@@ -294,7 +294,7 @@ int main(int argc, char** argv) {
                     {static_cast<float>(camera.viewport.x), static_cast<float>(camera.viewport.y)})));
                 if (loaded) {
                     camera.reset();
-                    camera.fitBodies(session.system.getBodies());
+                    camera.fitBodies(session.getSystem().getBodies());
                 }
                 // Menu wall time must never become simulation catch-up time.
                 frameClock.restart();
@@ -303,12 +303,8 @@ int main(int argc, char** argv) {
                 continue;
             }
             const auto revision = session.stateRevision();
-            const auto selected = session.selected;
-            const auto speed = session.speed();
-            const bool paused = session.paused;
             handleEvent(*event, window, session, camera, renderer, frameClock);
-            if (revision != session.stateRevision() || selected != session.selected ||
-                speed != session.speed() || paused != session.paused) {
+            if (revision != session.stateRevision()) {
                 physics.cancel();
                 elapsed = 0;
             }
@@ -324,7 +320,7 @@ int main(int argc, char** argv) {
         window.clear();
 
         followSelectedBody(session, camera);
-        renderer.draw(window, session, camera, frameMs, physicsMs, session.paused && physics.busy());
+        renderer.draw(window, session, camera, frameMs, physicsMs, session.isPaused() && physics.busy());
         window.display();
     }
 

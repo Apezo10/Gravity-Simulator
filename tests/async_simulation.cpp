@@ -1,3 +1,4 @@
+#include "session_test_access.hpp"
 #include "async_simulation.hpp"
 #include <iostream>
 #include <stdexcept>
@@ -20,20 +21,20 @@ void finish(AsyncSimulation& worker, SimulationSession& session) {
 }
 
 void equal(const SimulationSession& actual, const SimulationSession& expected) {
-    require(actual.elapsedSeconds == expected.elapsedSeconds &&
-        actual.stateRevision() == expected.stateRevision() && actual.selected == expected.selected,
+    require(actual.elapsedTime() == expected.elapsedTime() &&
+        actual.stateRevision() == expected.stateRevision() && actual.selectedBody() == expected.selectedBody(),
         "Worker changed elapsed time, revisions or merge selection");
-    const auto& a = actual.system.getBodies();
-    const auto& b = expected.system.getBodies();
-    require(a.size() == b.size() && actual.trails.size() == expected.trails.size(),
+    const auto& a = actual.getSystem().getBodies();
+    const auto& b = expected.getSystem().getBodies();
+    require(a.size() == b.size() && actual.getTrails().size() == expected.getTrails().size(),
         "Worker lost bodies or trails");
     for (std::size_t i = 0; i < a.size(); ++i) {
         require(a[i].getX() == b[i].getX() && a[i].getY() == b[i].getY() &&
             a[i].getXVelocity() == b[i].getXVelocity() &&
             a[i].getYVelocity() == b[i].getYVelocity() && a[i].getMass() == b[i].getMass(),
             "Worker integration differs from synchronous integration");
-        const auto& at = actual.trails[i];
-        const auto& bt = expected.trails[i];
+        const auto& at = actual.getTrails()[i];
+        const auto& bt = expected.getTrails()[i];
         require(at.count == bt.count && at.next == bt.next, "Trail timing changed");
         for (std::size_t j = 0; j < at.count; ++j)
             require(at.points[j].x == bt.points[j].x && at.points[j].y == bt.points[j].y,
@@ -41,7 +42,7 @@ void equal(const SimulationSession& actual, const SimulationSession& expected) {
     }
     require(measureAccuracy(*actual.getAccuracyBaselineBodies()).energy ==
             measureAccuracy(*expected.getAccuracyBaselineBodies()).energy &&
-        actual.system.getCollisionKineticLoss() == expected.system.getCollisionKineticLoss(),
+        actual.getSystem().getCollisionKineticLoss() == expected.getSystem().getCollisionKineticLoss(),
         "Worker lost conservation diagnostics");
 }
 
@@ -68,25 +69,25 @@ int main() {
         inertial.setBodies({Planet(7, 0, 2, 0, 1, 1)});
         SimulationSession history(inertial);
         for (std::size_t i = 0; i < OrbitTrail::capacity * 2 - 2; ++i) {
-            history.trails[0].addPoint({-static_cast<double>(i), 123});
+            SimulationSessionTestAccess::trails(history)[0].addPoint({-static_cast<double>(i), 123});
         }
         history.advance(50000); // Three steps toward the next trail sample.
         history.faster();
         history.faster();
         auto historyReference = history;
-        auto* const historyStorage = history.trails.data();
+        auto* const historyStorage = history.getTrails().data();
         AsyncSimulation historyWorker;
         historyReference.advance(250000);
         historyWorker.advance(history, 250000);
         finish(historyWorker, history);
         equal(history, historyReference);
-        require(history.trails.data() == historyStorage,
+        require(history.getTrails().data() == historyStorage,
             "Worker replaced existing trail storage instead of appending samples");
         historyReference.advance(1); // No physics step or trail event is due.
         historyWorker.advance(history, 1);
         finish(historyWorker, history);
         equal(history, historyReference);
-        require(history.trails.data() == historyStorage, "Empty batch replaced trail storage");
+        require(history.getTrails().data() == historyStorage, "Empty batch replaced trail storage");
 
         // Both collisions occur between trail samples, with samples before,
         // between and after them. The spectator's history must remain intact
@@ -95,8 +96,8 @@ int main() {
         staged.setBodies({Planet(0, 0, 0, 0, 1, 1), Planet(8000, 0, -1, 0, 1, 1),
             Planet(24000, 0, -1, 0, 1, 1), Planet(1e12, 0, 0, 0, 1, 1)});
         SimulationSession stagedActual(staged);
-        stagedActual.selected = 2;
-        for (auto& trail : stagedActual.trails) {
+        stagedActual.selectBody(2);
+        for (auto& trail : SimulationSessionTestAccess::trails(stagedActual)) {
             trail.addPoint({-12345, 6789});
             trail.addPoint({-54321, 9876});
         }
@@ -107,8 +108,8 @@ int main() {
         historyWorker.advance(stagedActual, 250000);
         finish(historyWorker, stagedActual);
         equal(stagedActual, stagedReference);
-        require(stagedActual.system.getBodies().size() == 2 && stagedActual.selected == 0 &&
-            stagedActual.trails[0].count == 10 && stagedActual.trails[1].count == 18,
+        require(stagedActual.getSystem().getBodies().size() == 2 && stagedActual.selectedBody() == 0 &&
+            stagedActual.getTrails()[0].count == 10 && stagedActual.getTrails()[1].count == 18,
             "Staged merges did not preserve sample/event order and spectator history");
 
         // Compact many removals between two unaffected bodies. Different trail
@@ -119,24 +120,24 @@ int main() {
         PlanetSystem denseSystem;
         denseSystem.setBodies(std::move(denseBodies));
         SimulationSession dense(denseSystem);
-        dense.selected = dense.trails.size() - 1;
-        for (std::size_t i = 0; i < dense.trails.size(); ++i) {
-            dense.trails[i].addPoint({static_cast<double>(i), -123});
+        dense.selectBody(dense.getTrails().size() - 1);
+        for (std::size_t i = 0; i < dense.getTrails().size(); ++i) {
+            SimulationSessionTestAccess::trails(dense)[i].addPoint({static_cast<double>(i), -123});
         }
         auto denseReference = dense;
         denseReference.advance(100000);
         historyWorker.advance(dense, 100000);
         finish(historyWorker, dense);
         equal(dense, denseReference);
-        require(dense.trails.size() == 3 && dense.selected == 2 &&
-            dense.trails[0].points[1].x == 0 && dense.trails[2].points[1].x == 65,
+        require(dense.getTrails().size() == 3 && dense.selectedBody() == 2 &&
+            dense.getTrails()[0].points[1].x == 0 && dense.getTrails()[2].points[1].x == 65,
             "Dense merge compaction lost unaffected trails or selection");
 
         PlanetSystem chain;
         chain.setBodies({Planet(0, 0, 0, 0, 1, 1), Planet(0, 0, 0, 0, 1, 1),
             Planet(1e12, 0, 0, 0, 1, 1)});
         SimulationSession merged(chain), reference(chain);
-        merged.selected = reference.selected = 1;
+        merged.selectBody(1); reference.selectBody(1);
         AsyncSimulation worker;
         worker.advance(merged, 100000);
         // Non-physics UI state must survive a result based on an earlier snapshot.
@@ -155,31 +156,31 @@ int main() {
         SimulationSession paused(simple);
         worker.advance(paused, 10000);
         finish(worker, paused);
-        paused.paused = true;
+        paused.setPaused(true);
         worker.advance(paused, 30000000);
-        paused.paused = false;
+        paused.setPaused(false);
         worker.advance(paused, 10000);
         finish(worker, paused);
-        require(paused.elapsedSeconds == 1800, "Pause lost partial tick or caught up paused time");
+        require(paused.elapsedTime() == 1800, "Pause lost partial tick or caught up paused time");
 
         PlanetSystem demanding;
         demanding.setBodies({Planet(0, 0, 0, 0, 0.001, 1), Planet(4, 0, 1, 0, 0.001, 1)});
         SimulationSession accuracy(demanding);
         worker.advance(accuracy, 20000);
         finish(worker, accuracy);
-        require(accuracy.system.accuracyLimitReached(), "Live worker lost accuracy warning");
+        require(accuracy.getSystem().accuracyLimitReached(), "Live worker lost accuracy warning");
         const auto oldRevision = accuracy.stateRevision();
         accuracy.toggleFineSteps();
-        require(accuracy.stateRevision() > oldRevision && accuracy.system.accuracyLimitReached(),
+        require(accuracy.stateRevision() > oldRevision && accuracy.getSystem().accuracyLimitReached(),
             "Precision toggle failed to invalidate old work or erased warning");
         accuracy.reset();
-        require(accuracy.system.usesFineSteps() && !accuracy.system.accuracyLimitReached(),
+        require(accuracy.getSystem().usesFineSteps() && !accuracy.getSystem().accuracyLimitReached(),
             "Restart lost precision setting or retained warning");
         worker.advance(accuracy, 20000);
         finish(worker, accuracy);
-        require(!accuracy.system.accuracyLimitReached(), "Fine live integration still exceeded criterion");
+        require(!accuracy.getSystem().accuracyLimitReached(), "Fine live integration still exceeded criterion");
         accuracy.restore(demanding.getBodies(), 0, 4, 1e12, 1000);
-        require(accuracy.system.usesFineSteps() && !accuracy.system.accuracyLimitReached(),
+        require(accuracy.getSystem().usesFineSteps() && !accuracy.getSystem().accuracyLimitReached(),
             "Load lost precision preference or retained warning");
 
         // A tight orbit forces many subdivisions; distant spectators make each
@@ -191,27 +192,27 @@ int main() {
         PlanetSystem heavy;
         heavy.setBodies(std::move(bodies));
         SimulationSession live(heavy);
-        live.trails[0].addPoint({-123, 456});
-        const auto cancelledTrail = live.trails[0];
+        SimulationSessionTestAccess::trails(live)[0].addPoint({-123, 456});
+        const auto cancelledTrail = live.getTrails()[0];
         const auto start = Clock::now();
         worker.advance(live, 250000);
         for (int i = 0; i < 100; ++i) worker.advance(live, 0);
         require(Clock::now() - start < 500ms, "UI polling waited for live integration");
         std::this_thread::sleep_for(20ms);
-        live.paused = true;
+        live.setPaused(true);
         worker.advance(live, 30000000);
-        require(!worker.busy() && live.elapsedSeconds == 0 && live.system.getBodies().size() == 1026,
+        require(!worker.busy() && live.elapsedTime() == 0 && live.getSystem().getBodies().size() == 1026,
             "Pause committed a partial or obsolete integration");
-        require(live.trails[0].count == cancelledTrail.count && live.trails[0].next == cancelledTrail.next &&
-            live.trails[0].points[1].x == -123 && live.trails[0].points[1].y == 456,
+        require(live.getTrails()[0].count == cancelledTrail.count && live.getTrails()[0].next == cancelledTrail.next &&
+            live.getTrails()[0].points[1].x == -123 && live.getTrails()[0].points[1].y == 456,
             "Cancelled batch changed visible trail history");
 
         // Replacing a cancelled heavy scene must not wait for the old batch.
         live.restore(simple.getBodies(), 42, 4, 1e12, 1000);
-        live.paused = false;
+        live.setPaused(false);
         worker.advance(live, 20000);
         finish(worker, live);
-        require(live.elapsedSeconds == 1842 && live.system.getBodies()[0].getX() == 3607,
+        require(live.elapsedTime() == 1842 && live.getSystem().getBodies()[0].getX() == 3607,
             "Old scene overwrote a loaded replacement");
 
         // Also reject completed-but-unconsumed results for reset, load, launch,
@@ -224,14 +225,14 @@ int main() {
             if (action == 1) changed.restore(simple.getBodies(), 99, 4, 1e12, 1000);
             if (action == 2) changed.beginLaunch(1e12, 0);
             if (action == 3) changed.faster();
-            if (action == 4) changed.selected = 0;
+            if (action == 4) changed.selectBody(0);
             if (action == 5) changed.toggleFineSteps();
-            const auto trailCount = changed.trails[0].count;
-            const auto trailNext = changed.trails[0].next;
+            const auto trailCount = changed.getTrails()[0].count;
+            const auto trailNext = changed.getTrails()[0].next;
             worker.advance(changed, 0);
-            require(!worker.busy() && changed.elapsedSeconds == (action == 1 ? 99 : 0),
+            require(!worker.busy() && changed.elapsedTime() == (action == 1 ? 99 : 0),
                 "Obsolete completed result survived a control change");
-            require(changed.trails[0].count == trailCount && changed.trails[0].next == trailNext,
+            require(changed.getTrails()[0].count == trailCount && changed.getTrails()[0].next == trailNext,
                 "Obsolete completed result appended stale trail samples");
         }
 
@@ -242,7 +243,7 @@ int main() {
             worker.advance(live, 20000);
         }
         finish(worker, live);
-        require(live.elapsedSeconds == 1800, "Replacements built up a stale backlog");
+        require(live.elapsedTime() == 1800, "Replacements built up a stale backlog");
 
         SimulationSession closingSession(heavy);
         const auto closingStart = Clock::now();

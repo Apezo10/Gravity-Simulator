@@ -87,12 +87,12 @@ bool saveSimulation(const SimulationSession& session, const std::filesystem::pat
     auto temporary = path;
     temporary += ".tmp";
     try {
-        json root = {{"version", 2}, {"elapsed_seconds", session.elapsedSeconds},
-            {"accuracy_limited", session.system.accuracyLimitReached()},
+        json root = {{"version", 2}, {"elapsed_seconds", session.elapsedTime()},
+            {"accuracy_limited", session.getSystem().accuracyLimitReached()},
             {"speed_quarters", static_cast<int>(session.speed() * 4)},
             {"launch_mass", session.asteroidMass()}, {"launch_radius", session.asteroidRadius()},
             {"bodies", json::array()}};
-        for (const auto& body : session.system.getBodies()) {
+        for (const auto& body : session.getSystem().getBodies()) {
             const auto color = body.getColor();
             root["bodies"].push_back({{"name", body.storedName()}, {"x", body.getX()}, {"y", body.getY()},
                 {"vx", body.getXVelocity()}, {"vy", body.getYVelocity()}, {"mass", body.getMass()},

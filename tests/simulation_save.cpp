@@ -1,3 +1,4 @@
+#include "session_test_access.hpp"
 #include "simulation_save.hpp"
 #include "input_limits.hpp"
 #include <array>
@@ -17,7 +18,7 @@ void checkAccuracySnapshots(const std::filesystem::path& path) {
     demanding.setBodies({Planet(0, 0, 0, 0, 0.001, 1), Planet(4, 0, 1, 0, 0.001, 1)});
     SimulationSession source(demanding);
     source.advance(20000);
-    require(source.system.accuracyLimitReached(), "Fixture did not reach the integration limit");
+    require(source.getSystem().accuracyLimitReached(), "Fixture did not reach the integration limit");
     std::string error;
     require(saveSimulation(source, path, error), "Warned snapshot could not be saved");
     const auto read = [&] {
@@ -37,35 +38,35 @@ void checkAccuracySnapshots(const std::filesystem::path& path) {
     };
     for (bool fine : {false, true}) {
         SimulationSession loaded(demanding);
-        loaded.system.setFineSteps(fine);
-        require(loadSimulation(loaded, path, error) && loaded.system.accuracyLimitReached() &&
-            loaded.system.usesFineSteps() == fine && loaded.paused &&
-            loaded.elapsedSeconds == source.elapsedSeconds,
+        if (loaded.getSystem().usesFineSteps() != fine) loaded.toggleFineSteps();
+        require(loadSimulation(loaded, path, error) && loaded.getSystem().accuracyLimitReached() &&
+            loaded.getSystem().usesFineSteps() == fine && loaded.isPaused() &&
+            loaded.elapsedTime() == source.elapsedTime(),
             "Loading lost accuracy history or changed integration preference");
-        loaded.system.update(0.001);
-        require(loaded.system.accuracyLimitReached(), "Safe integration erased loaded warning");
+        SimulationSessionTestAccess::system(loaded).update(0.001);
+        require(loaded.getSystem().accuracyLimitReached(), "Safe integration erased loaded warning");
         loaded.reset();
-        require(loaded.system.accuracyLimitReached() && loaded.system.usesFineSteps() == fine,
+        require(loaded.getSystem().accuracyLimitReached() && loaded.getSystem().usesFineSteps() == fine,
             "Resetting a warned snapshot erased its history or integration preference");
         require(saveSimulation(loaded, path, error) && loadSimulation(loaded, path, error) &&
-            loaded.system.accuracyLimitReached(), "Resaving erased loaded warning");
+            loaded.getSystem().accuracyLimitReached(), "Resaving erased loaded warning");
         write(warned);
     }
 
     SimulationSession target(demanding);
-    target.system.setFineSteps(true);
+    target.toggleFineSteps();
     require(loadSimulation(target, path, error), "Could not load warning for rejection checks");
     const auto revision = target.stateRevision();
     const auto baseline = target.getAccuracyBaselineBodies();
-    const auto x = target.system.getBodies()[1].getX();
+    const auto x = target.getSystem().getBodies()[1].getX();
     for (const auto* value : {"null", "0", "1", "\"true\"", "[]", "{}", ""}) {
         write(*value ? replace(warned, "\"accuracy_limited\": true",
             std::string("\"accuracy_limited\": ") + value)
             : replace(warned, "\"accuracy_limited\": true,", ""));
         require(!loadSimulation(target, path, error) && !error.empty() &&
-            target.stateRevision() == revision && target.system.accuracyLimitReached() &&
-            target.system.usesFineSteps() && target.getAccuracyBaselineBodies() == baseline &&
-            target.system.getBodies()[1].getX() == x && target.elapsedSeconds == source.elapsedSeconds,
+            target.stateRevision() == revision && target.getSystem().accuracyLimitReached() &&
+            target.getSystem().usesFineSteps() && target.getAccuracyBaselineBodies() == baseline &&
+            target.getSystem().getBodies()[1].getX() == x && target.elapsedTime() == source.elapsedTime(),
             "Malformed diagnostic was accepted or changed the live session");
     }
 
@@ -80,10 +81,10 @@ void checkAccuracySnapshots(const std::filesystem::path& path) {
             contents = replace(contents, "\"accuracy_limited\": false,", "");
         }
         write(contents);
-        require(loadSimulation(target, path, error) && !target.system.accuracyLimitReached() &&
-            target.system.usesFineSteps(), "Unwarned or legacy load retained a stale warning");
+        require(loadSimulation(target, path, error) && !target.getSystem().accuracyLimitReached() &&
+            target.getSystem().usesFineSteps(), "Unwarned or legacy load retained a stale warning");
         target.reset();
-        require(!target.system.accuracyLimitReached(), "Unwarned reset resurrected a stale warning");
+        require(!target.getSystem().accuracyLimitReached(), "Unwarned reset resurrected a stale warning");
     }
 }
 
@@ -105,7 +106,7 @@ int main() {
             launchSession.aimLaunch(1e9, 0);
             launchSession.finishLaunch();
             launchSession.addAsteroid(0, outside);
-            require(launchSession.system.getBodies().empty(), "Rejected launch added an unsavable body");
+            require(launchSession.getSystem().getBodies().empty(), "Rejected launch added an unsavable body");
             launchSession.beginLaunch(InputLimits::maxPosition, -InputLimits::maxPosition);
             launchSession.aimLaunch(InputLimits::maxVelocity / AsteroidLaunch::speedPerPixel,
                 InputLimits::maxVelocity / AsteroidLaunch::speedPerPixel);
@@ -113,9 +114,9 @@ int main() {
             std::string error;
             require(saveSimulation(launchSession, path, error), "Launch validation left scene unsavable");
             SimulationSession restored(empty);
-            require(loadSimulation(restored, path, error) && restored.system.getBodies().size() == 1 &&
-                restored.system.getBodies()[0].getX() == InputLimits::maxPosition &&
-                restored.system.getBodies()[0].getYVelocity() == -InputLimits::maxVelocity,
+            require(loadSimulation(restored, path, error) && restored.getSystem().getBodies().size() == 1 &&
+                restored.getSystem().getBodies()[0].getX() == InputLimits::maxPosition &&
+                restored.getSystem().getBodies()[0].getYVelocity() == -InputLimits::maxVelocity,
                 "Boundary launch did not round trip after rejected attempts");
         }
         PlanetSystem initial;
@@ -124,7 +125,7 @@ int main() {
             Planet(5e12, -6e12, 7, 8, 10, 11, BodyColor(), false, ""),
             Planet(9e12, 0, 0, 0, 10, 12, BodyColor(), false, "Asteroid 1")});
         SimulationSession source(initial);
-        source.elapsedSeconds = 123456.789;
+        SimulationSessionTestAccess::elapsed(source) = 123456.789;
         source.faster();
         source.setLaunchProperties(5.972e24, 6.371e6);
         source.beginLaunch(1, 2); // Pending launches are not committed bodies.
@@ -133,46 +134,46 @@ int main() {
 
         PlanetSystem empty;
         SimulationSession loaded(empty);
-        loaded.selected = 99;
+        loaded.selectBody(99);
         loaded.following = true;
         loaded.beginLaunch(3, 4);
         const auto revision = loaded.stateRevision();
         require(loadSimulation(loaded, path, error), "Load failed");
-        require(loaded.paused && !loaded.launch && !loaded.selected && !loaded.following &&
+        require(loaded.isPaused() && !loaded.pendingLaunch() && !loaded.selectedBody() && !loaded.following &&
             loaded.stateRevision() > revision, "Load left stale session state");
-        require(loaded.elapsedSeconds == source.elapsedSeconds && loaded.speed() == source.speed() &&
+        require(loaded.elapsedTime() == source.elapsedTime() && loaded.speed() == source.speed() &&
             loaded.asteroidMass() == source.asteroidMass() &&
             loaded.asteroidRadius() == source.asteroidRadius(), "Session settings did not round trip");
-        require(loaded.system.getBodies().size() == 3 && loaded.trails.size() == 3,
+        require(loaded.getSystem().getBodies().size() == 3 && loaded.getTrails().size() == 3,
             "Body or trail count did not round trip");
         for (std::size_t i = 0; i < 3; ++i) {
-            const auto& a = source.system.getBodies()[i];
-            const auto& b = loaded.system.getBodies()[i];
+            const auto& a = source.getSystem().getBodies()[i];
+            const auto& b = loaded.getSystem().getBodies()[i];
             require(a.getX() == b.getX() && a.getY() == b.getY() &&
                 a.getXVelocity() == b.getXVelocity() && a.getYVelocity() == b.getYVelocity() &&
                 a.getMass() == b.getMass() && a.getRadius() == b.getRadius() &&
                 a.storedName() == b.storedName() && a.isBlackHole() == b.isBlackHole() &&
                 a.getColor().r == b.getColor().r && a.getColor().g == b.getColor().g &&
                 a.getColor().b == b.getColor().b, "Body properties lost precision or metadata");
-            require(loaded.trails[i].count == 1, "Load did not seed trails");
+            require(loaded.getTrails()[i].count == 1, "Load did not seed trails");
         }
         loaded.addAsteroid(2e13, 0);
-        require(loaded.system.getBodies().back().storedName() == "Asteroid 2", "Loaded asteroid name reused");
+        require(loaded.getSystem().getBodies().back().storedName() == "Asteroid 2", "Loaded asteroid name reused");
         loaded.reset();
-        require(loaded.system.getBodies().size() == 3, "Reset did not use loaded scene");
+        require(loaded.getSystem().getBodies().size() == 3, "Reset did not use loaded scene");
 
         // Saving twice must replace an existing file, including on Windows.
-        source.elapsedSeconds = 42;
+        SimulationSessionTestAccess::elapsed(source) = 42;
         require(saveSimulation(source, path, error) && loadSimulation(loaded, path, error) &&
-            loaded.elapsedSeconds == 42, "Existing save could not be replaced");
+            loaded.elapsedTime() == 42, "Existing save could not be replaced");
         std::ifstream saved(path, std::ios::binary);
         const std::string valid((std::istreambuf_iterator<char>(saved)), {});
         saved.close();
 
         // Bad physics must not replace a good save.
-        source.system.setBodies({Planet(0, 0, 0, 0, -1, 1)});
+        SimulationSessionTestAccess::system(source).setBodies({Planet(0, 0, 0, 0, -1, 1)});
         require(!saveSimulation(source, path, error) && !error.empty(), "Invalid scene was saved");
-        require(loadSimulation(loaded, path, error) && loaded.elapsedSeconds == 42,
+        require(loadSimulation(loaded, path, error) && loaded.elapsedTime() == 42,
             "Failed save destroyed previous file");
 
         const auto assertRejected = [&](std::string contents) {
@@ -182,8 +183,8 @@ int main() {
             loaded.beginLaunch(10, 20);
             const auto launchRevision = loaded.stateRevision();
             require(!loadSimulation(loaded, bad, error) && !error.empty(), "Invalid file accepted");
-            require(loaded.stateRevision() == launchRevision && loaded.launch &&
-                loaded.elapsedSeconds == 42 && loaded.system.getBodies().size() == 3 &&
+            require(loaded.stateRevision() == launchRevision && loaded.pendingLaunch() &&
+                loaded.elapsedTime() == 42 && loaded.getSystem().getBodies().size() == 3 &&
                 launchRevision > before, "Failed load changed live scene");
         };
         assertRejected("{broken");
@@ -234,7 +235,7 @@ int main() {
                 assertRejected(replaceField(keys[field], outside));
                 auto values = std::array<double, 6>{0, 0, 0, 0, 1, 1};
                 values[field] = outside;
-                source.system.setBodies({makeBody(values)});
+                SimulationSessionTestAccess::system(source).setBodies({makeBody(values)});
                 require(!saveSimulation(source, path, error), "Out-of-range scene was saved");
                 std::ifstream preserved(path, std::ios::binary);
                 require(std::string((std::istreambuf_iterator<char>(preserved)), {}) == valid,
@@ -242,10 +243,10 @@ int main() {
             }
         }
         for (const auto& boundary : {lower, upper}) {
-            source.system.setBodies({makeBody(boundary)});
+            SimulationSessionTestAccess::system(source).setBodies({makeBody(boundary)});
             require(saveSimulation(source, path, error) && loadSimulation(loaded, path, error),
                 "Inclusive snapshot limits did not round trip");
-            const auto& body = loaded.system.getBodies().front();
+            const auto& body = loaded.getSystem().getBodies().front();
             require(body.getX() == boundary[0] && body.getY() == boundary[1] &&
                 body.getXVelocity() == boundary[2] && body.getYVelocity() == boundary[3] &&
                 body.getRadius() == boundary[4] && body.getMass() == boundary[5],
@@ -253,7 +254,7 @@ int main() {
         }
         SimulationSession blank(empty);
         require(saveSimulation(blank, path, error) && loadSimulation(loaded, path, error) &&
-            loaded.system.getBodies().empty() && loaded.trails.empty(), "Empty scene did not round trip");
+            loaded.getSystem().getBodies().empty() && loaded.getTrails().empty(), "Empty scene did not round trip");
         // Only remove known fixture files, never recursively delete a computed directory.
         std::filesystem::remove(path);
         std::filesystem::remove(directory / "bad.json");

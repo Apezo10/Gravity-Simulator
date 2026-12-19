@@ -163,6 +163,12 @@ velocity. Rejection preserves the scene and undo history.
 
 ## Checks
 
+Simulation bodies, trails, selection, pause state, elapsed time, and launch drafts
+are exposed through read-only session accessors. Change controls through session
+methods so revisions invalidate pending physics work. The session also checks
+each batch's originating session, revision, and fractional playback timing before
+accepting it; stale or already consumed batches cannot overwrite newer state.
+
 GitHub Actions builds the application and runs all tests from a fresh checkout
 on every push and pull request. CI uses Ubuntu, system graphics dependencies,
 and a virtual display with software OpenGL for rendering tests. It does not

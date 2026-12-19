@@ -8,6 +8,10 @@ class SimulationTiming {
     std::int64_t pendingTicks = 0;
 
 public:
+    bool operator==(const SimulationTiming& other) const {
+        return pendingTicks == other.pendingTicks;
+    }
+
     template <typename Step>
     void advance(std::int64_t elapsedMicroseconds, Step step, int speedQuarters = 4) {
 

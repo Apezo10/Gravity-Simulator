@@ -23,9 +23,9 @@ private:
         Result result;
         std::atomic<bool> cancelled{false};
         explicit Request(const SimulationSession& session)
-            : bodies(session.system.getBodies()), baselineBodies(session.getAccuracyBaselineBodies()) {
-            result.collisionLoss = session.system.getCollisionKineticLoss();
-            result.elapsedSeconds = session.elapsedSeconds;
+            : bodies(session.getSystem().getBodies()), baselineBodies(session.getAccuracyBaselineBodies()) {
+            result.collisionLoss = session.getSystem().getCollisionKineticLoss();
+            result.elapsedSeconds = session.elapsedTime();
             result.revision = session.stateRevision();
         }
     };

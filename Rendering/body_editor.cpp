@@ -20,11 +20,11 @@ const sf::FloatRect applyRect({530, 475}, {230, 44});
 }
 
 bool showBodyEditor(sf::RenderWindow& window, const sf::Font& font, SimulationSession& session) {
-    if (!session.selected || *session.selected >= session.system.getBodies().size()) {
+    if (!session.selectedBody() || *session.selectedBody() >= session.getSystem().getBodies().size()) {
         session.fileStatus = "Shift-click a body, then press F2 to edit it.";
         return false;
     }
-    const auto& selected = session.system.getBodies()[*session.selected];
+    const auto& selected = session.getSystem().getBodies()[*session.selectedBody()];
     const std::string name = selected.getName();
     BodyEdit draft(selected);
     MenuCache cache;
@@ -32,8 +32,9 @@ bool showBodyEditor(sf::RenderWindow& window, const sf::Font& font, SimulationSe
     const auto apply = [&]() {
         const auto revision = session.stateRevision();
         if (!draft.apply(session)) return false;
-        session.paused = true;
-        if (session.stateRevision() == revision) session.fileStatus = "No body changes (paused).";
+        const bool changed = session.stateRevision() != revision;
+        session.setPaused(true);
+        if (!changed) session.fileStatus = "No body changes (paused).";
         return true;
     };
     while (window.isOpen()) {

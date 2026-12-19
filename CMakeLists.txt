@@ -71,6 +71,10 @@ include(CPack)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(session_state_tests tests/session_state.cpp)
+    target_link_libraries(session_state_tests PRIVATE simulation)
+    add_test(NAME session_state COMMAND session_state_tests)
+    set_tests_properties(session_state PROPERTIES TIMEOUT 15)
     add_test(NAME portable_package
         COMMAND ${CMAKE_COMMAND}
             "-DBUILD_DIRECTORY=${CMAKE_BINARY_DIR}"
