@@ -8,12 +8,10 @@
 #include <iostream>
 #include <array>
 #include "performance_stats.hpp"
+#include "runtime_assets.hpp"
+#include <string_view>
 
 using namespace std;
-
-#ifndef SIM_FONT_PATH
-#define SIM_FONT_PATH "Rendering/tuffy.ttf"
-#endif
 
 namespace {
 
@@ -219,22 +217,29 @@ namespace {
 
 }
 
-int main() {
+int main(int argc, char** argv) {
     PlanetSystem initialSystem;
     Camera camera;
 
 
     // Load the font before constructing the renderer that uses it.
+    sf::Font font;
+    try {
+        const auto fontPath = runtimeFontPath();
+        if (!font.openFromFile(fontPath)) {
+            cerr << "Could not load the font: " << fontPath << '\n';
+            return 1;
+        }
+    } catch (const std::exception& error) {
+        cerr << "Could not locate application assets: " << error.what() << '\n';
+        return 1;
+    }
+    // Packaging smoke check: load the real asset without opening a window.
+    if (argc == 2 && std::string_view(argv[1]) == "--check-assets") return 0;
+
     sf::RenderWindow window(sf::VideoMode({800, 600}), "Gravity Sim");
     window.setVerticalSyncEnabled(true);
     window.setKeyRepeatEnabled(false);
-    sf::Font font;
-
-
-    if (!font.openFromFile(SIM_FONT_PATH)) {
-        cerr << "Could not load the font: " << SIM_FONT_PATH << '\n';
-        return 1;
-    }
 
     if (!showSetupMenu(window, font, initialSystem)) return 0;
     camera.resize(window.getSize());

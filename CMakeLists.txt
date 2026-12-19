@@ -35,10 +35,49 @@ target_link_libraries(simulation_setup PUBLIC simulation)
 
 add_executable(vectors main.cpp Rendering/renderer.cpp Rendering/setup_menu.cpp Rendering/save_menu.cpp Rendering/body_editor.cpp)
 target_link_libraries(vectors PRIVATE simulation_setup simulation_save SFML::Graphics Threads::Threads)
-target_compile_definitions(vectors PRIVATE SIM_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/Rendering/tuffy.ttf")
+set(SIM_FONT "${CMAKE_CURRENT_SOURCE_DIR}/Rendering/tuffy.ttf")
+# A separate dependency keeps assets current even when only the font changes.
+add_custom_target(runtime_assets ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:vectors>/assets"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SIM_FONT}" "$<TARGET_FILE_DIR:vectors>/assets/tuffy.ttf"
+    VERBATIM)
+add_dependencies(vectors runtime_assets)
+
+install(TARGETS vectors RUNTIME DESTINATION . COMPONENT Runtime)
+install(FILES "${SIM_FONT}" Rendering/asset_licenses.md DESTINATION assets COMPONENT Runtime)
+install(FILES README.md DESTINATION . COMPONENT Runtime)
+
+# Static SFML still uses MinGW's shared compiler/thread runtimes. Ship them
+# beside the executable so users do not need MSYS2 installed or on PATH.
+if(MINGW)
+    get_filename_component(SIM_COMPILER_DIRECTORY "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    foreach(runtime IN ITEMS libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll)
+        find_file(SIM_RUNTIME_FILE NAMES "${runtime}" PATHS "${SIM_COMPILER_DIRECTORY}" NO_DEFAULT_PATH REQUIRED)
+        add_custom_command(TARGET runtime_assets POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SIM_RUNTIME_FILE}" "$<TARGET_FILE_DIR:vectors>"
+            VERBATIM)
+        install(FILES "${SIM_RUNTIME_FILE}" DESTINATION . COMPONENT Runtime)
+        unset(SIM_RUNTIME_FILE CACHE)
+    endforeach()
+endif()
+
+set(CPACK_PACKAGE_NAME "GravitySim")
+set(CPACK_PACKAGE_VERSION "1.0.0")
+set(CPACK_GENERATOR "ZIP")
+set(CPACK_COMPONENTS_ALL Runtime)
+set(CPACK_ARCHIVE_COMPONENT_INSTALL ON)
+set(CPACK_COMPONENTS_GROUPING ALL_COMPONENTS_IN_ONE)
+include(CPack)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_test(NAME portable_package
+        COMMAND ${CMAKE_COMMAND}
+            "-DBUILD_DIRECTORY=${CMAKE_BINARY_DIR}"
+            "-DCONFIGURATION=$<CONFIG>"
+            "-DEXECUTABLE_NAME=$<TARGET_FILE_NAME:vectors>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable_package.cmake")
+    set_tests_properties(portable_package PROPERTIES TIMEOUT 30)
     add_executable(preview_geometry_tests tests/preview_geometry.cpp)
     target_link_libraries(preview_geometry_tests PRIVATE simulation SFML::Graphics)
     add_test(NAME preview_geometry COMMAND preview_geometry_tests)

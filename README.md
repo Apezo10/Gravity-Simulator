@@ -7,6 +7,26 @@ On Windows, run `./run.ps1` to build and launch the Release version. The CMake
 presets use MinGW at `C:/msys64/ucrt64/bin/g++.exe` and the bundled Ninja.
 CMake downloads SFML and nlohmann/json on the first configure.
 
+The build places `assets/tuffy.ttf` beside the executable. Assets are resolved
+relative to the executable, so launching from a different working directory works.
+Saves still use the working directory as described below.
+
+To create a portable distribution after building:
+
+```powershell
+cmake --install build/release --component Runtime --prefix build/portable
+cpack --config build/release/CPackConfig.cmake -B build/packages
+```
+
+The install folder and ZIP contain the executable, font, asset credits, README,
+and (for MinGW builds) compiler/thread runtime DLLs. Move or extract the whole
+folder together; recipients do not need the source checkout or MSYS2. Packages
+target the OS and architecture used to build them; Linux/macOS still require
+their system graphics libraries. Run `vectors.exe --check-assets` (or
+`./vectors --check-assets` on Linux/macOS) to verify asset loading without opening a window.
+The `portable_package` CTest check installs and relocates the app, tests it from
+another working directory, and verifies that missing assets report a failure.
+
 Trajectory previews run on a background worker while paused or aiming. Changing
 the launch replaces the pending forecast; resuming cancels it. Paths appear as
 samples become available, and obsolete results are discarded. Live simulation
