@@ -23,11 +23,10 @@ PlanetSystem initialSystem() {
 void checkStaleCommits() {
     const auto initial = initialSystem();
     // Round trips expose checks that compare only the final control values:
-    // pause/resume, speed up/down, select/deselect, and aim/cancel must all win.
+    // pause/resume, speed up/down, and aim/cancel must all win.
     const std::function<void(SimulationSession&)> changes[] = {
         [](auto& s) { s.setPaused(true); s.setPaused(false); },
         [](auto& s) { s.faster(); s.slower(); },
-        [](auto& s) { s.selectBody(1); s.selectBody(0); },
         [](auto& s) { s.toggleFineSteps(); s.toggleFineSteps(); },
         [](auto& s) { s.beginLaunch(2e12, 0); s.cancelLaunch(); },
         [](auto& s) { s.setLaunchProperties(1e13, 1000); },
@@ -71,6 +70,7 @@ void checkOwnershipAndNoOps() {
     session.selectBody(0);
     session.setPaused(false);
     session.setLaunchProperties(session.asteroidMass(), session.asteroidRadius());
+    session.cancelLaunch(); // Camera/tool changes often cancel an absent draft.
     require(session.stateRevision() == revision, "No-op control invalidated useful work");
     session.following = true;
     session.showHelp = session.showPerformance = session.showAccuracy = true;
@@ -106,13 +106,60 @@ void checkOwnershipAndNoOps() {
     session.selectBody(99);
     require(!session.selectedBody() && !session.following, "Invalid selection left unsafe state");
     const auto clearedRevision = session.stateRevision();
+    const auto clearedSelection = session.selectionRevision();
     session.selectBody(99);
-    require(session.stateRevision() == clearedRevision, "Repeated invalid selection changed the revision");
+    require(session.stateRevision() == clearedRevision && session.selectionRevision() == clearedSelection,
+        "Repeated invalid selection changed a revision");
 
     while (session.speed() < 4) session.faster();
     const auto maximumRevision = session.stateRevision();
     session.faster();
     require(session.stateRevision() == maximumRevision, "Clamped speed invalidated useful work");
+}
+
+void checkSelectionDuringCommits() {
+    for (int pick : {-1, 0, 1, 99}) {
+        SimulationSession session(initialSystem());
+        session.selectBody(0);
+        auto completed = session.captureAdvance();
+        completed.advance(100000);
+        const auto physicsRevision = session.stateRevision();
+        const auto selectionRevision = session.selectionRevision();
+        session.selectBody(1);
+        session.selectBody(std::nullopt);
+        session.selectBody(pick < 0 ? std::nullopt : std::optional<std::size_t>(pick));
+        const auto expected = session.selectedBody();
+        session.following = expected.has_value();
+        const auto latestSelectionRevision = session.selectionRevision();
+        require(latestSelectionRevision > selectionRevision && session.stateRevision() == physicsRevision &&
+            completed.isCurrentFor(session), "Selection changes invalidated useful physics or failed to update their revision");
+        require(session.acceptAdvance(std::move(completed)) && session.elapsedTime() == 10800 &&
+            session.selectedBody() == expected && session.following == expected.has_value() &&
+            session.selectionRevision() == latestSelectionRevision,
+            "Completed physics overwrote a newer selection or follow preference");
+    }
+
+    PlanetSystem chain;
+    chain.setBodies({Planet(30, 0, 0, 0, 1, 1), Planet(10, 0, 0, 0, 1, 1),
+        Planet(-10, 0, 100, 0, 1, 1), Planet(0, 1e12, 0, 0, 1, 1)});
+    for (int pick : {-1, 0, 1, 2, 3}) {
+        SimulationSession session(chain), reference(chain);
+        session.selectBody(0);
+        auto completed = session.captureAdvance();
+        completed.advance(100000); // Compute both merges before changing selection.
+        const auto selected = pick < 0 ? std::nullopt : std::optional<std::size_t>(pick);
+        session.selectBody(selected);
+        reference.selectBody(selected);
+        session.following = reference.following = selected.has_value();
+        const auto before = session.selectionRevision();
+        const auto referenceBefore = reference.selectionRevision();
+        reference.advance(100000);
+        require(session.acceptAdvance(std::move(completed)), "New selection rejected a completed merge batch");
+        require(session.getSystem().getBodies().size() == 2 && session.selectedBody() == reference.selectedBody() &&
+            session.following == reference.following &&
+            session.selectionRevision() - before == reference.selectionRevision() - referenceBefore,
+            "Merge replay failed to remap the latest selection in physics order");
+    }
 }
 
 void checkPreviewPreferences() {
@@ -147,6 +194,7 @@ int main() {
     try {
         checkStaleCommits();
         checkOwnershipAndNoOps();
+        checkSelectionDuringCommits();
         checkPreviewPreferences();
         std::cout << "Session mutation, commit ownership and stale-result checks passed.\n";
     } catch (const std::exception& error) {

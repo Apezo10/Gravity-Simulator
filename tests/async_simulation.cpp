@@ -46,8 +46,46 @@ void equal(const SimulationSession& actual, const SimulationSession& expected) {
         "Worker lost conservation diagnostics");
 }
 
+void checkSelectionDuringWork() {
+    PlanetSystem staged;
+    staged.setBodies({Planet(0, 0, 0, 0, 1, 1), Planet(8000, 0, -1, 0, 1, 1),
+        Planet(24000, 0, -1, 0, 1, 1), Planet(1e12, 0, 0, 0, 1, 1)});
+    AsyncSimulation worker;
+    for (int pick : {-1, 0, 1, 2, 3}) {
+        SimulationSession actual(staged), reference(staged);
+        actual.faster(); actual.faster();
+        reference.faster(); reference.faster();
+        actual.selectBody(0);
+        worker.advance(actual, 250000);
+        actual.selectBody(2);
+        actual.selectBody(std::nullopt);
+        const auto selected = pick < 0 ? std::nullopt : std::optional<std::size_t>(pick);
+        actual.selectBody(selected);
+        reference.selectBody(selected);
+        actual.following = reference.following = selected.has_value();
+        reference.advance(250000);
+        finish(worker, actual);
+        equal(actual, reference);
+        require(actual.following == reference.following && actual.getSystem().getBodies().size() == 2,
+            "Selection changes lost playback work or broke follow through staged merges");
+    }
+
+    // A selection change must neither cancel a pending manual step nor allow
+    // a repeated click to queue a second step against the same physical state.
+    SimulationSession paused(staged);
+    paused.setPaused(true);
+    paused.selectBody(0);
+    require(worker.stepOnce(paused), "Manual selection fixture did not start");
+    paused.selectBody(3);
+    require(!worker.stepOnce(paused), "Selection change allowed a duplicate manual step");
+    finish(worker, paused);
+    require(paused.elapsedTime() == 1800 && paused.selectedBody() == 3 && paused.isPaused(),
+        "Selection change cancelled a manual step or restored the captured selection");
+}
+
 int main() {
     try {
+        checkSelectionDuringWork();
         PlanetSystem orbit;
         orbit.setBodies({Planet(0, 0, 0, 0, 1, 1e25), Planet(1e10, 0, 0, 250, 1, 1e12)});
         for (int exponent = -2; exponent <= 2; ++exponent) {
@@ -216,8 +254,8 @@ int main() {
             "Old scene overwrote a loaded replacement");
 
         // Also reject completed-but-unconsumed results for reset, load, launch,
-        // speed and selection changes, not just cancellation during integration.
-        for (int action = 0; action < 6; ++action) {
+        // speed and integration-mode changes, not just cancellation during integration.
+        for (int action = 0; action < 5; ++action) {
             SimulationSession changed(simple);
             worker.advance(changed, 100000); // Includes a new trail sample.
             std::this_thread::sleep_for(10ms);
@@ -225,8 +263,7 @@ int main() {
             if (action == 1) changed.restore(simple.getBodies(), 99, 4, 1e12, 1000);
             if (action == 2) changed.beginLaunch(1e12, 0);
             if (action == 3) changed.faster();
-            if (action == 4) changed.selectBody(0);
-            if (action == 5) changed.toggleFineSteps();
+            if (action == 4) changed.toggleFineSteps();
             const auto trailCount = changed.getTrails()[0].count;
             const auto trailNext = changed.getTrails()[0].next;
             worker.advance(changed, 0);

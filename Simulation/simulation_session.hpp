@@ -41,6 +41,7 @@ class SimulationSession {
     SimulationTiming timing;
     int stepsSinceTrailSample = 0;
     std::uint64_t revision = 0;
+    std::uint64_t selectionRevisionValue = 0;
     // Freeze the start of each conservation interval without scanning pairs.
     // Copies sent to workers share this immutable snapshot, even after physics
     // advances or the UI resets/launches again.
@@ -103,6 +104,12 @@ class SimulationSession {
         }
     }
 
+    void remapSelectedBody(std::size_t survivorIndex, std::size_t removedIndex) {
+        const auto previous = selected;
+        remapSelection(selected, survivorIndex, removedIndex);
+        if (selected != previous) ++selectionRevisionValue;
+    }
+
     template <typename State, typename Merge, typename Sample>
     static void stepPhysics(State& state, const SimulationCancellation& cancellation,
         Merge merged, Sample sampled) {
@@ -110,7 +117,6 @@ class SimulationSession {
         ++state.revision;
         const auto merges = state.system.update(PHYSICS_STEP_SECONDS, cancellation);
         for (const auto& [survivorIndex, removedIndex] : merges) {
-            remapSelection(state.selected, survivorIndex, removedIndex);
             merged(survivorIndex, removedIndex);
         }
         if (!merges.empty()) {
@@ -150,7 +156,6 @@ public:
         std::uint64_t conservationInterval;
         int speedQuarters;
         double elapsedSeconds;
-        std::optional<std::size_t> selected;
         struct TrailUpdate {
             bool isMerge = false;
             std::size_t survivor = 0, removed = 0;
@@ -163,8 +168,7 @@ public:
               system(source.system), timing(source.timing),
               stepsSinceTrailSample(source.stepsSinceTrailSample), revision(source.revision),
               accuracyBaseline(source.accuracyBaseline), conservationInterval(source.conservationInterval),
-              speedQuarters(source.speedQuarters), elapsedSeconds(source.elapsedSeconds),
-              selected(source.selected) {}
+              speedQuarters(source.speedQuarters), elapsedSeconds(source.elapsedSeconds) {}
 
     public:
         Advance(const Advance&) = delete;
@@ -177,7 +181,7 @@ public:
               stepsSinceTrailSample(other.stepsSinceTrailSample), revision(other.revision),
               accuracyBaseline(std::move(other.accuracyBaseline)),
               conservationInterval(other.conservationInterval), speedQuarters(other.speedQuarters),
-              elapsedSeconds(other.elapsedSeconds), selected(other.selected),
+              elapsedSeconds(other.elapsedSeconds),
               trailUpdates(std::move(other.trailUpdates)) {}
 
         bool isCurrentFor(const SimulationSession& session) const {
@@ -258,7 +262,7 @@ public:
         if (selected == index) return;
         selected = index;
         if (!selected) following = false;
-        ++revision;
+        ++selectionRevisionValue;
     }
 
     // Loaded bodies become the reset point; rebuild transient state and caches.
@@ -293,6 +297,9 @@ public:
     std::uint64_t stateRevision() const {
         return revision;
     }
+
+    // Selection changes affect inspection and highlighting, never integration.
+    std::uint64_t selectionRevision() const { return selectionRevisionValue; }
 
     void toggleFineSteps() {
         system.setFineSteps(!system.usesFineSteps());
@@ -345,7 +352,7 @@ public:
         speedQuarters = 4;
         paused = false;
         following = false;
-        selected.reset();
+        selectBody(std::nullopt);
         elapsedSeconds = 0;
         trails.assign(initialBodies.size(), OrbitTrail{
             });
@@ -396,6 +403,7 @@ public:
     }
 
     void cancelLaunch() {
+        if (!launch) return;
         launch.reset();
         ++revision;
     }
@@ -464,7 +472,7 @@ public:
         timing = previous.timing;
         stepsSinceTrailSample = previous.stepsSinceTrailSample;
         elapsedSeconds = previous.elapsedSeconds;
-        selected = previous.selected;
+        selectBody(previous.selected);
         following = previous.following;
         paused = true;
         ++revision;
@@ -492,6 +500,9 @@ public:
         }
         for (const auto& update : completed.trailUpdates) {
             if (update.isMerge) {
+                // Replay onto the UI's latest selection, not the selection at
+                // capture time: a user may have picked another body mid-batch.
+                remapSelectedBody(update.survivor, update.removed);
                 trails[survivors[update.survivor]] = OrbitTrail{};
                 survivors.erase(survivors.begin() + update.removed);
             } else {
@@ -516,7 +527,6 @@ public:
         accuracyBaseline = completed.accuracyBaseline;
         conservationInterval = completed.conservationInterval;
         elapsedSeconds = completed.elapsedSeconds;
-        selected = completed.selected;
         completed.owner = nullptr;
         return true;
     }
@@ -531,6 +541,7 @@ public:
 
         advancePhysics(*this, microseconds, cancellation,
             [this](std::size_t survivor, std::size_t removed) {
+                remapSelectedBody(survivor, removed);
                 applyTrailMerge(survivor, removed);
             },
             [this](const std::vector<Planet>& bodies) {

@@ -35,7 +35,9 @@ the UI polls slowly, without repeatedly copying complete paths. Live simulation
 physics also runs on a background worker. The window renders the last completed
 state while integration is in progress, so expensive encounters do not block
 pause, reset, camera controls, or closing the window. Pause, reset, load, launch,
-speed changes, and selection changes discard obsolete in-flight work. Saves use
+and speed changes discard obsolete in-flight work. Selection changes preserve
+useful physics batches and all-body forecasts. Accepted merge events remap the
+latest selection, including picks made while a batch was running. Saves use
 the visible, completed state. Catch-up is bounded to 250 ms of wall time; overloaded
 scenes run slower rather than building an unlimited backlog. The physics timing
 in the performance HUD reports completed worker batches, not UI polling time.
@@ -190,7 +192,13 @@ velocity. Rejection preserves the scene and undo history.
 
 Simulation bodies, trails, selection, pause state, elapsed time, and launch drafts
 are exposed through read-only session accessors. Change controls through session
-methods so revisions invalidate pending physics work. The session also checks
+methods so physics revisions invalidate pending physics work. Selection has its
+own revision and never invalidates integration, trail geometry, or all-body
+forecasts; selected-only forecasts refresh when their tracked body changes.
+Physics requests carry no selection snapshot. Merge events are replayed onto
+the current selection when accepting a batch, preserving follow/deselect intent.
+Cancelling an absent launch draft is a no-op, so camera and tool changes also
+preserve pending physics. The session also checks
 each batch's originating session, revision, and fractional playback timing before
 accepting it; stale or already consumed batches cannot overwrite newer state.
 

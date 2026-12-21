@@ -215,6 +215,8 @@ struct Renderer::Impl {
             (session.previewSettings.selectedOnly ? session.selectedBody() : std::nullopt);
         const bool settingsChanged = previewDays != session.previewSettings.days() || previewTrackedBody != trackedBody;
         const bool modeChanged = launching != previewWasLaunching;
+        // Selection leaves the physics revision unchanged. All-body forecasts
+        // continue; selected-only forecasts restart through trackedBody above.
         const bool stateChanged = previewRevision != session.stateRevision();
 
         // Replace outdated forecasts at most ten times a second while aiming.

@@ -356,6 +356,8 @@ int main(int argc, char** argv) {
                 elapsed = 0;
                 continue;
             }
+            // Only integration-affecting changes cancel work. Selection has
+            // its own revision and is remapped when completed merges arrive.
             const auto revision = session.stateRevision();
             if (event->is<sf::Event::MouseButtonPressed>() && command != sf::Keyboard::Key::Unknown)
                 handleKey(command, session, camera, frameClock);
