@@ -38,6 +38,15 @@ namespace {
 
 
         switch (key) {
+            case sf::Keyboard::Key::T:
+            session.previewSettings.enabled = !session.previewSettings.enabled;
+            break;
+            case sf::Keyboard::Key::H:
+            session.previewSettings.cycleHorizon();
+            break;
+            case sf::Keyboard::Key::B:
+            session.previewSettings.selectedOnly = !session.previewSettings.selectedOnly;
+            break;
             case sf::Keyboard::Key::Num1:
             case sf::Keyboard::Key::Num2:
             session.cancelLaunch();
@@ -293,6 +302,10 @@ int main(int argc, char** argv) {
                                 case ToolbarAction::Load: command = sf::Keyboard::Key::F9; break;
                                 case ToolbarAction::Reset: command = sf::Keyboard::Key::R; break;
                                 case ToolbarAction::Fit: command = sf::Keyboard::Key::Home; break;
+                                case ToolbarAction::Preview: command = sf::Keyboard::Key::T; break;
+                                case ToolbarAction::Horizon: command = sf::Keyboard::Key::H; break;
+                                case ToolbarAction::Paths: command = sf::Keyboard::Key::B; break;
+                                case ToolbarAction::Count: break;
                             }
                         }
                     }

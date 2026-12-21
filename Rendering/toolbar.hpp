@@ -4,7 +4,8 @@
 #include <array>
 #include <optional>
 
-enum class ToolbarAction { Select, Launch, Pause, Step, Edit, Save, Load, Reset, Fit };
+enum class ToolbarAction { Select, Launch, Pause, Step, Edit, Save, Load, Reset, Fit, Preview, Horizon, Paths, Count };
+inline constexpr unsigned toolbarActionCount = static_cast<unsigned>(ToolbarAction::Count);
 
 struct ToolbarButton {
     ToolbarAction action;
@@ -13,14 +14,14 @@ struct ToolbarButton {
 
 // One layout serves rendering and input, including wrapped narrow windows.
 inline std::vector<ToolbarButton> toolbarButtons(sf::Vector2u viewport) {
-    constexpr unsigned width = 128, height = 38, gap = 6, margin = 8;
+    constexpr unsigned width = 124, height = 38, gap = 6, margin = 8;
     if (viewport.x < width + 2 * margin) return {};
-    const unsigned columns = std::min(9u, (viewport.x - 2 * margin + gap) / (width + gap));
-    const unsigned rows = (9 + columns - 1) / columns;
+    const unsigned columns = std::min(toolbarActionCount, (viewport.x - 2 * margin + gap) / (width + gap));
+    const unsigned rows = (toolbarActionCount + columns - 1) / columns;
     const unsigned panelHeight = rows * (height + gap) + 2 * margin;
     if (viewport.y < panelHeight + 40) return {};
     std::vector<ToolbarButton> buttons;
-    for (unsigned i = 0; i < 9; ++i) {
+    for (unsigned i = 0; i < toolbarActionCount; ++i) {
         buttons.push_back({static_cast<ToolbarAction>(i), sf::FloatRect(
             {float(margin + (i % columns) * (width + gap)),
              float(viewport.y - panelHeight + margin + (i / columns) * (height + gap))},
@@ -60,8 +61,11 @@ public:
         background.setFillColor(sf::Color(12, 18, 29, 245));
         window.draw(background);
         cache.beginFrame();
-        const std::array<std::string, 9> labels = {{"Select (1)", "Launch (2)", session.isPaused() ? "Resume (Space)" : "Pause (Space)",
-            stepping ? "Stepping..." : "Step 30 min (N)", "Edit (F2)", "Save (F5)", "Load (F9)", "Reset (R)", "Fit (Home)"}};
+        const std::array<std::string, toolbarActionCount> labels = {{"Select (1)", "Launch (2)", session.isPaused() ? "Resume (Space)" : "Pause (Space)",
+            stepping ? "Stepping..." : "Step 30 min (N)", "Edit (F2)", "Save (F5)", "Load (F9)", "Reset (R)", "Fit (Home)",
+            session.previewSettings.enabled ? "Preview On (T)" : "Preview Off (T)",
+            std::to_string(session.previewSettings.days()) + " days (H)",
+            session.previewSettings.selectedOnly ? "Paths: One (B)" : "Paths: All (B)"}};
         for (const auto& button : toolbarButtons(window.getSize())) {
             const bool active = (button.action == ToolbarAction::Select && session.mouseTool == MouseTool::Select) ||
                 (button.action == ToolbarAction::Launch && session.mouseTool == MouseTool::Launch);

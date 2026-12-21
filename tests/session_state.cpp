@@ -74,6 +74,10 @@ void checkOwnershipAndNoOps() {
     require(session.stateRevision() == revision, "No-op control invalidated useful work");
     session.following = true;
     session.showHelp = session.showPerformance = session.showAccuracy = true;
+    session.previewSettings.enabled = false;
+    session.previewSettings.selectedOnly = true;
+    session.previewSettings.cycleHorizon();
+    require(completed.isCurrentFor(session), "Preview preferences discarded useful live physics");
     session.fileStatus = "Keep this message";
 
     SimulationSession other = session; // Same state and revision, different owner.
@@ -85,6 +89,8 @@ void checkOwnershipAndNoOps() {
     require(!session.acceptAdvance(std::move(moved)), "Consumed batch was accepted twice");
     require(session.following && session.showHelp && session.showPerformance && session.showAccuracy &&
         session.fileStatus == "Keep this message", "Commit overwrote presentation preferences");
+    require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1,
+        "Physics commit overwrote forecast preferences");
 
     auto empty = session.captureAdvance();
     require(session.acceptAdvance(std::move(empty)), "Empty current batch was rejected");
@@ -109,10 +115,39 @@ void checkOwnershipAndNoOps() {
     require(session.stateRevision() == maximumRevision, "Clamped speed invalidated useful work");
 }
 
+void checkPreviewPreferences() {
+    SimulationSession session(initialSystem());
+    require(session.previewSettings.enabled && !session.previewSettings.selectedOnly && session.previewSettings.days() == 90 &&
+        !session.wantsPreview(), "Preview defaults changed or running scenes request forecasts");
+    for (int expected : {1, 7, 30, 90}) {
+        session.previewSettings.cycleHorizon();
+        require(session.previewSettings.days() == expected, "Horizon control did not cycle through supported choices");
+    }
+    session.setPaused(true);
+    require(session.wantsPreview(), "Paused all-body mode did not request a forecast");
+    session.previewSettings.selectedOnly = true;
+    require(!session.wantsPreview(), "Selected-only mode ran without a selected body");
+    session.selectBody(1);
+    require(session.wantsPreview(), "Selected-only mode ignored its body");
+    session.selectBody(std::nullopt);
+    session.beginLaunch(2e12, 0);
+    require(session.wantsPreview(), "Aiming did not preview the draft in selected-only mode");
+    session.previewSettings.enabled = false;
+    require(!session.wantsPreview(), "Disabling forecasts did not suppress aiming work");
+    session.previewSettings.cycleHorizon();
+    session.reset();
+    require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1,
+        "Reset overwrote forecast preferences");
+    session.restore(initialSystem().getBodies(), 0, 4, 1e12, 1000);
+    require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1 &&
+        !session.wantsPreview(), "Loading overwrote forecast preferences or restarted disabled previews");
+}
+
 int main() {
     try {
         checkStaleCommits();
         checkOwnershipAndNoOps();
+        checkPreviewPreferences();
         std::cout << "Session mutation, commit ownership and stale-result checks passed.\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

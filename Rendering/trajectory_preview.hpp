@@ -4,6 +4,8 @@
 #include "simulation_timing.hpp"
 #include <chrono>
 #include <vector>
+#include <optional>
+#include <stdexcept>
 
 struct PredictedPoint {
     double x, y;
@@ -13,6 +15,8 @@ class TrajectoryPreview {
     PlanetSystem forecast;
     int completedSteps = 0;
     bool complete = true;
+    int targetSteps = 0;
+    std::optional<std::size_t> trackedBody;
     // Original path indices are stable identities throughout this forecast.
     // A merged body carries all of its progenitors' paths forward.
     struct OwnerChain { std::size_t first, last; };
@@ -27,8 +31,15 @@ public:
 
     std::vector<std::vector<PredictedPoint>> paths;
 
-    void begin(const PlanetSystem& system, const SimulationCancellation& cancellation = {}) {
+    void begin(const PlanetSystem& system, const SimulationCancellation& cancellation = {},
+        int horizonDays = days, std::optional<std::size_t> tracked = std::nullopt) {
         cancellation.check();
+        if (horizonDays < 1 || horizonDays > days)
+            throw std::invalid_argument("Forecast horizon must be between 1 and 90 days.");
+        if (tracked && *tracked >= system.getBodies().size())
+            throw std::invalid_argument("Forecast body is outside the scene.");
+        targetSteps = horizonDays * 86400 / PHYSICS_STEP_SECONDS;
+        trackedBody = tracked;
         // Forecast a copy so positions, velocities, and collisions stay untouched.
         forecast = system;
         completedSteps = 0;
@@ -46,10 +57,11 @@ public:
             nextOwner[i] = paths.size();
         }
 
-        for (auto& path : paths) {
+        for (std::size_t i = 0; i < paths.size(); ++i) {
             cancellation.check();
+            auto& path = paths[i];
             path.clear();
-            path.reserve(steps / sampleEvery);
+            if (!trackedBody || *trackedBody == i) path.reserve(targetSteps / sampleEvery);
         }
     }
 
@@ -58,6 +70,7 @@ public:
     }
 
     bool accuracyLimitReached() const { return forecast.accuracyLimitReached(); }
+    std::size_t sampleCount() const { return completedSteps / sampleEvery; }
 
     bool hasSamples() const {
         for (const auto& path : paths) if (!path.empty()) return true;
@@ -85,7 +98,7 @@ public:
             }
 
             ++completedSteps;
-            complete = completedSteps == steps;
+            complete = completedSteps == targetSteps;
 
             if (completedSteps % sampleEvery != 0) {
                 continue;
@@ -96,7 +109,8 @@ public:
             for (std::size_t i = 0; i < bodies.size(); ++i) {
                 for (std::size_t owner = pathOwners[i].first; owner != paths.size();
                     owner = nextOwner[owner]) {
-                    paths[owner].push_back({bodies[i].getX(), bodies[i].getY()});
+                    if (!trackedBody || owner == *trackedBody)
+                        paths[owner].push_back({bodies[i].getX(), bodies[i].getY()});
                 }
             }
         }

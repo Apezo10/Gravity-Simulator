@@ -8,6 +8,7 @@
 #include <utility>
 #include "input_limits.hpp"
 #include "accuracy_stats.hpp"
+#include "preview_settings.hpp"
 
 struct AsteroidLaunch {
     static constexpr double speedPerPixel = 300.0;
@@ -226,6 +227,7 @@ private:
 public:
     // Presentation preferences do not affect integration and survive commits.
     MouseTool mouseTool = MouseTool::Select;
+    PreviewSettings previewSettings;
     bool following = false;
     bool showPerformance = false;
     bool showAccuracy = false;
@@ -238,6 +240,11 @@ public:
     double elapsedTime() const { return elapsedSeconds; }
     bool isPaused() const { return paused; }
     const std::optional<AsteroidLaunch>& pendingLaunch() const { return launch; }
+
+    bool wantsPreview() const {
+        return previewSettings.enabled && (paused || launch) &&
+            (!previewSettings.selectedOnly || selected || launch);
+    }
 
     void setPaused(bool enabled) {
         if (paused == enabled) return;

@@ -13,7 +13,11 @@ bool finish(AsyncTrajectoryPreview& preview) {
     bool received = false;
     const auto deadline = Clock::now() + 3s;
     while (!preview.isComplete() && Clock::now() < deadline) {
+        std::vector<std::size_t> sizes;
+        for (const auto& path : preview.paths) sizes.push_back(path.size());
         received = preview.advance() || received;
+        for (std::size_t i = 0; i < sizes.size(); ++i)
+            require(preview.paths[i].size() >= sizes[i], "Incremental publication replaced already-visible samples");
         std::this_thread::sleep_for(1ms);
     }
     require(preview.isComplete(), "Worker did not finish or cancel obsolete work promptly");
@@ -21,14 +25,17 @@ bool finish(AsyncTrajectoryPreview& preview) {
     return received;
 }
 
-void compare(const PlanetSystem& source) {
+void compare(const PlanetSystem& source, int days = TrajectoryPreview::days,
+    std::optional<std::size_t> tracked = std::nullopt, bool deferPolling = false) {
     TrajectoryPreview reference;
-    reference.begin(source);
+    reference.begin(source, {}, days, tracked);
     while (!reference.isComplete()) reference.advance(1s);
     AsyncTrajectoryPreview actual;
-    actual.begin(source);
+    actual.begin(source, days, tracked);
+    if (deferPolling) std::this_thread::sleep_for(50ms);
     require(finish(actual), "New forecast samples did not signal geometry invalidation");
     require(!actual.advance(), "Unchanged forecast signaled new geometry");
+    require(actual.hasSamples() == reference.hasSamples(), "Selected path samples were not reported");
     require(actual.paths.size() == reference.paths.size(), "Forecast lost original body identities");
     for (std::size_t i = 0; i < reference.paths.size(); ++i) {
         require(actual.paths[i].size() == reference.paths[i].size(), "Forecast lost samples");
@@ -44,6 +51,7 @@ int main() {
         PlanetSystem orbit;
         orbit.setBodies({Planet(0, 0, 0, 0, 1, 1e25), Planet(1e10, 0, 0, 250, 1, 1e12)});
         compare(orbit);
+        for (int days : {1, 7, 30, 90}) compare(orbit, days, 1);
         require(orbit.getBodies()[1].getX() == 1e10 && orbit.getBodies()[1].getY() == 0,
             "Forecast changed live bodies");
 
@@ -51,6 +59,33 @@ int main() {
         chain.setBodies({Planet(30, 0, 0, 0, 1, 1), Planet(10, 0, 0, 0, 1, 1),
             Planet(-10, 0, 100, 0, 1, 1), Planet(0, 1e12, 0, 0, 1, 1)});
         compare(chain);
+        compare(chain, 7, 2);
+
+        // Give the worker time to queue multiple chunks without UI polling.
+        // All samples must arrive once, in order, even when publications pile up.
+        PlanetSystem chunked;
+        std::vector<Planet> sparse;
+        for (int i = 0; i < 32; ++i)
+            sparse.emplace_back(i * 1e10, (i % 3) * 1e10, i, -i, 1, 1e12);
+        chunked.setBodies(std::move(sparse));
+        compare(chunked, 90, std::nullopt, true);
+        compare(chunked, 30, 31, true);
+
+        AsyncTrajectoryPreview queued;
+        queued.begin(chunked);
+        std::this_thread::sleep_for(20ms);
+        queued.begin(chain, 1, 2);
+        finish(queued);
+        require(queued.paths[0].empty() && queued.paths[1].empty() && queued.paths[2].size() == 4 &&
+            queued.paths[3].empty(), "Replacement retained queued samples or the previous horizon/scope");
+
+        queued.begin(chain, 0);
+        const auto invalidDeadline = Clock::now() + 3s;
+        while (!queued.isComplete() && Clock::now() < invalidDeadline) {
+            queued.advance();
+            std::this_thread::sleep_for(1ms);
+        }
+        require(queued.isComplete() && !queued.error().empty(), "Invalid worker options hung or silently succeeded");
 
         PlanetSystem demanding;
         demanding.setBodies({Planet(0, 0, 0, 0, 0.001, 1), Planet(4, 0, 1, 0, 0.001, 1)});

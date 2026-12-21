@@ -30,8 +30,58 @@ void finish(TrajectoryPreview& preview) {
     require(preview.isComplete(), "Forecast did not finish");
 }
 
+void checkHorizonAndScope() {
+    PlanetSystem inertial;
+    inertial.setBodies({Planet(7, 0, 10, -5, 1, 1)});
+    for (int days : {1, 7, 30, 90}) {
+        TrajectoryPreview preview;
+        preview.begin(inertial, {}, days);
+        finish(preview);
+        require(preview.paths[0].size() == static_cast<std::size_t>(days * 4) &&
+            preview.sampleCount() == preview.paths[0].size(), "Horizon produced the wrong sample count");
+        require(preview.paths[0].back().x == 7 + 10 * days * 86400.0 &&
+            preview.paths[0].back().y == -5 * days * 86400.0, "Forecast overshot its requested horizon");
+    }
+
+    PlanetSystem chain;
+    chain.setBodies({Planet(30, 0, 0, 0, 1, 1), Planet(10, 0, 0, 0, 1, 1),
+        Planet(-10, 0, 100, 0, 1, 1), Planet(0, 1e12, 0, 0, 1, 1)});
+    TrajectoryPreview all;
+    all.begin(chain, {}, 7);
+    finish(all);
+    for (std::size_t tracked : {0u, 1u, 2u, 3u}) {
+        TrajectoryPreview one;
+        one.begin(chain, {}, 7, tracked);
+        one.advance(std::chrono::seconds(1), 12);
+        require(one.hasSamples(), "Selected path was hidden when the first body's path was empty");
+        finish(one);
+        require(one.paths.size() == chain.getBodies().size(), "Selected scope lost original body identity");
+        for (std::size_t i = 0; i < one.paths.size(); ++i) {
+            if (i != tracked) {
+                require(one.paths[i].empty(), "Selected scope stored an unrelated body's path");
+                continue;
+            }
+            require(one.paths[i].size() == all.paths[i].size(), "Selected path lost samples through merges");
+            for (std::size_t j = 0; j < one.paths[i].size(); ++j)
+                require(one.paths[i][j].x == all.paths[i][j].x && one.paths[i][j].y == all.paths[i][j].y,
+                    "Selected scope changed the gravitational forecast or merge ancestry");
+        }
+    }
+    for (int invalid : {-1, 0, 91}) {
+        bool rejected = false;
+        try { all.begin(chain, {}, invalid); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "Unsupported forecast horizon was accepted");
+    }
+    bool rejected = false;
+    try { all.begin(chain, {}, 1, chain.getBodies().size()); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "Out-of-range selected path was accepted");
+}
+
 int main() {
     try {
+        checkHorizonAndScope();
         PlanetSystem system;
         system.setBodies({Planet(0, 0, 10, -5, 1, 1)});
 

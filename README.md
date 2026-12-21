@@ -29,7 +29,9 @@ another working directory, and verifies that missing assets report a failure.
 
 Trajectory previews run on a background worker while paused or aiming. Changing
 the launch replaces the pending forecast; resuming cancels it. Paths appear as
-samples become available, and obsolete results are discarded. Live simulation
+samples become available, and obsolete results are discarded. The worker sends
+only newly calculated samples; queued chunks are appended in order even when
+the UI polls slowly, without repeatedly copying complete paths. Live simulation
 physics also runs on a background worker. The window renders the last completed
 state while integration is in progress, so expensive encounters do not block
 pause, reset, camera controls, or closing the window. Pause, reset, load, launch,
@@ -93,7 +95,7 @@ mode is kept across reset/load as a session preference, not stored in snapshots.
 ## Experiment controls
 
 The bottom toolbar provides Select, Launch, Pause/Resume, Step, Edit, Save, Load,
-Reset, and Fit controls. The active mouse tool is highlighted and named in the
+Reset, Fit, and forecast controls. The active mouse tool is highlighted and named in the
 status panel. Buttons wrap into rows as the window narrows; keyboard shortcuts
 remain available when the window is too small for the toolbar.
 
@@ -103,6 +105,18 @@ remain available when the window is too small for the toolbar.
   Switching tools cancels an aiming draft. Clicks on the toolbar or status panel
   never launch asteroids; releasing a launch over either panel cancels it.
   Right-drag pans and the mouse wheel zooms in either tool.
+- **Preview On/Off (T)** toggles trajectory forecasting. Turning it off cancels
+  pending work and clears forecast dots, including while aiming. Launching still
+  works with previews off.
+- **Days (H)** cycles the forecast horizon through **1, 7, 30, and 90 days**.
+  The default is 90 days. Changing the horizon immediately replaces the forecast.
+- **Paths: All/One (B)** chooses all body paths or only the selected body's path
+  while paused. One-body mode waits for a selection and continues that body's
+  path through merges. All bodies still contribute to gravity in either mode;
+  only recorded paths are restricted. While aiming, either mode records only
+  the draft asteroid's path. Shorter horizons reduce integration work; one-body
+  mode reduces stored and transferred samples, without reducing force scans.
+  Forecast preferences survive reset/load and are not stored in snapshots.
 - **Space** or **Pause/Resume** pauses/resumes. While paused, click **Step 30 min**
   in the toolbar or press **N** to advance exactly one 1800-second physics step and stay
   paused. This uses the background physics worker, independent of playback

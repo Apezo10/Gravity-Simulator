@@ -60,6 +60,7 @@ namespace {
                     "F2: edit selected body | Ctrl+Z: undo launch/edit\n"
                     "Launch tool: left-drag | Right-drag: pan | Wheel: zoom\n"
                     "F3: performance | F4: accuracy | F5: save | F9: load\n"
+                    "T: preview on/off | H: horizon | B: all/selected paths\n"
                     "Q/E: mass /10 or x10 | Z/X: radius /2 or x2\n";
             } else {
                 contents += session.getSystem().usesFineSteps() ? "Integration: Fine | " : "Integration: Standard | ";
@@ -120,7 +121,13 @@ namespace {
             }
 
             if (session.isPaused() || session.pendingLaunch()) {
-                contents += "Dotted forecast: up to 90 days, including merges\n";
+                if (!session.previewSettings.enabled) contents += "Forecast: off (T)\n";
+                else if (!session.wantsPreview()) contents += "Forecast: select a body, or choose Paths: All (B)\n";
+                else {
+                    contents += "Dotted forecast: up to " + std::to_string(session.previewSettings.days()) + " days (H) | ";
+                    contents += session.pendingLaunch() ? "launch path\n" :
+                        (session.previewSettings.selectedOnly ? "selected body (B)\n" : "all bodies (B)\n");
+                }
             }
 
             if (session.pendingLaunch()) {
@@ -164,6 +171,8 @@ struct Renderer::Impl {
     std::uint64_t previewRevision = 0;
     sf::Clock previewRefresh;
     bool previewWasLaunching = false;
+    int previewDays = 0;
+    std::optional<std::size_t> previewTrackedBody;
 
     PreviewBatch previewBatch;
     std::uint64_t previewGeometryRevision = 0;
@@ -190,15 +199,21 @@ struct Renderer::Impl {
 
     void drawPreview(sf::RenderWindow& window, const SimulationSession& session,
         const Camera& camera) {
-        if (!session.isPaused() && !session.pendingLaunch()) {
+        if (!session.wantsPreview()) {
             if (previewReady) preview.cancel();
             previewReady = false;
             retainedPreviewPaths.clear();
             previewBatch.clear();
+            previewBodies.clear();
             return;
         }
 
         const bool launching = session.pendingLaunch().has_value();
+        // Aiming always records the draft asteroid. Selected-only mode still
+        // integrates every body, but stores samples only for the chosen identity.
+        const auto trackedBody = launching ? std::optional<std::size_t>(session.getSystem().getBodies().size()) :
+            (session.previewSettings.selectedOnly ? session.selectedBody() : std::nullopt);
+        const bool settingsChanged = previewDays != session.previewSettings.days() || previewTrackedBody != trackedBody;
         const bool modeChanged = launching != previewWasLaunching;
         const bool stateChanged = previewRevision != session.stateRevision();
 
@@ -210,7 +225,7 @@ struct Renderer::Impl {
         const bool refreshDue = propertiesChanged || !launching ||
             previewRefresh.getElapsedTime().asMilliseconds() >= 100;
 
-        if (!previewReady || modeChanged || (stateChanged && refreshDue)) {
+        if (!previewReady || modeChanged || settingsChanged || (stateChanged && refreshDue)) {
             PlanetSystem forecast = session.getSystem();
 
             if (session.pendingLaunch()) {
@@ -218,14 +233,16 @@ struct Renderer::Impl {
                 launch.addTo(forecast);
             }
 
-            if (previewReady && launching && !modeChanged && !propertiesChanged &&
+            if (previewReady && launching && !modeChanged && !settingsChanged && !propertiesChanged &&
                 forecast.getBodies().size() == previewBodies.size()) {
                 if (preview.hasSamples()) retainedPreviewPaths = preview.paths;
             } else {
                 retainedPreviewPaths.clear();
             }
             previewBodies = forecast.getBodies();
-            preview.begin(forecast);
+            preview.begin(forecast, session.previewSettings.days(), trackedBody);
+            previewDays = session.previewSettings.days();
+            previewTrackedBody = trackedBody;
             ++previewGeometryRevision;
             previewRevision = session.stateRevision();
             previewReady = true;
@@ -238,7 +255,7 @@ struct Renderer::Impl {
 
         const auto& visiblePaths = retainedPreviewPaths.empty() ? preview.paths : retainedPreviewPaths;
         previewBatch.draw(window, previewBodies, visiblePaths, camera, previewGeometryRevision,
-            session.selectedBody(), launching);
+            trackedBody, launching);
     }
 
     void drawLaunch(sf::RenderWindow& window, const SimulationSession& session,

@@ -256,7 +256,7 @@ int main() {
         for (const sf::Vector2u viewport : {sf::Vector2u(800, 600), {500, 300}, {144, 600}, {1920, 1080}}) {
             const auto buttons = toolbarButtons(viewport);
             const auto panel = toolbarBounds(viewport);
-            require(buttons.size() == 9 && panel, "Toolbar lost controls after wrapping");
+            require(buttons.size() == toolbarActionCount && panel, "Toolbar lost controls after wrapping");
             for (std::size_t i = 0; i < buttons.size(); ++i) {
                 const auto& bounds = buttons[i].bounds;
                 require(panel->contains(bounds.position) && bounds.position.x >= 0 && bounds.position.y >= 0 &&
