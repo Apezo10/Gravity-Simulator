@@ -1,7 +1,7 @@
 #include "body_marker_batch.hpp"
 #include "trail_geometry.hpp"
 #include "trail_batch.hpp"
-#include "step_control.hpp"
+#include "toolbar.hpp"
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Image.hpp>
 #include <chrono>
@@ -253,10 +253,49 @@ void benchmarkTrailPreparation() {
 
 int main() {
     try {
-        const auto button = stepButtonBounds({800, 600});
-        require(button && button->contains({700, 575}) && !button->contains({300, 300}) &&
-            stepButtonBounds({500, 300})->contains({400, 275}) && !stepButtonBounds({100, 80}),
-            "Step control hitbox does not match its viewport position");
+        for (const sf::Vector2u viewport : {sf::Vector2u(800, 600), {500, 300}, {144, 600}, {1920, 1080}}) {
+            const auto buttons = toolbarButtons(viewport);
+            const auto panel = toolbarBounds(viewport);
+            require(buttons.size() == 9 && panel, "Toolbar lost controls after wrapping");
+            for (std::size_t i = 0; i < buttons.size(); ++i) {
+                const auto& bounds = buttons[i].bounds;
+                require(panel->contains(bounds.position) && bounds.position.x >= 0 && bounds.position.y >= 0 &&
+                    bounds.position.x + bounds.size.x <= viewport.x && bounds.position.y + bounds.size.y <= viewport.y,
+                    "Toolbar button is outside the viewport or panel");
+                const auto center = bounds.position + bounds.size / 2.f;
+                for (std::size_t j = 0; j < buttons.size(); ++j)
+                    require(buttons[j].bounds.contains(center) == (i == j), "Toolbar hitboxes overlap");
+            }
+        }
+        require(toolbarButtons({100, 80}).empty() && !toolbarBounds({100, 80}) &&
+            toolbarButtons({0, 0}).empty(), "Tiny viewports must retain keyboard-only controls");
+        PlanetSystem system;
+        system.setBodies({Planet(0, 0, 0, 0, 1, 1)});
+        SimulationSession session(system);
+        require(session.mouseTool == MouseTool::Select && !toolbarEnabled(ToolbarAction::Step, session, false) &&
+            !toolbarEnabled(ToolbarAction::Edit, session, false), "Unsafe toolbar defaults");
+        session.setPaused(true);
+        session.selectBody(0);
+        require(toolbarEnabled(ToolbarAction::Step, session, false) && toolbarEnabled(ToolbarAction::Edit, session, false) &&
+            !toolbarEnabled(ToolbarAction::Step, session, true), "Toolbar enablement disagrees with session state");
+        session.beginLaunch(100, 0);
+        require(!toolbarEnabled(ToolbarAction::Step, session, false), "Toolbar allows stepping during launch");
+        session.cancelLaunch();
+        const auto buttons = toolbarButtons({800, 600});
+        for (const auto& button : buttons) {
+            const auto center = button.bounds.position + button.bounds.size / 2.f;
+            require(toolbarActionAt({800, 600}, center, session, false) == button.action,
+                "Toolbar click dispatched the wrong action");
+        }
+        const auto stepCenter = buttons[3].bounds.position + buttons[3].bounds.size / 2.f;
+        require(!toolbarActionAt({800, 600}, stepCenter, session, true), "Busy step button still dispatches clicks");
+        session.setPaused(false);
+        require(!toolbarActionAt({800, 600}, stepCenter, session, false), "Running step button still dispatches clicks");
+        session.selectBody(std::nullopt);
+        const auto editCenter = buttons[4].bounds.position + buttons[4].bounds.size / 2.f;
+        require(!toolbarActionAt({800, 600}, editCenter, session, false), "Unselected edit button still dispatches clicks");
+        require(!toolbarActionAt({800, 600}, {1, 599}, session, false) &&
+            !toolbarActionAt({800, 600}, {300, 300}, session, false), "Toolbar padding or scene dispatched an action");
         checkMarkerPixels();
         checkTrails();
         checkTrailCache();

@@ -30,6 +30,8 @@ struct AsteroidLaunch {
     }
 };
 
+enum class MouseTool { Select, Launch };
+
 // Application state independent of the window and keyboard bindings.
 class SimulationSession {
     friend struct SimulationSessionTestAccess;
@@ -223,6 +225,7 @@ private:
 
 public:
     // Presentation preferences do not affect integration and survive commits.
+    MouseTool mouseTool = MouseTool::Select;
     bool following = false;
     bool showPerformance = false;
     bool showAccuracy = false;

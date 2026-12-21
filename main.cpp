@@ -3,7 +3,7 @@
 #include "simulation_timing.hpp"
 #include "save_menu.hpp"
 #include "body_editor.hpp"
-#include "step_control.hpp"
+#include "toolbar.hpp"
 #include "async_simulation.hpp"
 #include <iostream>
 #include <array>
@@ -38,6 +38,13 @@ namespace {
 
 
         switch (key) {
+            case sf::Keyboard::Key::Num1:
+            case sf::Keyboard::Key::Num2:
+            session.cancelLaunch();
+            session.mouseTool = key == sf::Keyboard::Key::Num1 ? MouseTool::Select : MouseTool::Launch;
+            camera.dragging = false;
+            frameClock.restart();
+            break;
             case sf::Keyboard::Key::F1:
             session.showHelp = !session.showHelp;
             break;
@@ -140,7 +147,7 @@ namespace {
                 const auto mouse = window.mapPixelToCoords(button->position);
 
 
-                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift) ||
+                if (session.mouseTool == MouseTool::Select || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift) ||
                     sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift)) {
                     session.selectBody(renderer.pickBody(mouse, session.getSystem().getBodies(), camera));
 
@@ -248,6 +255,7 @@ int main(int argc, char** argv) {
     SimulationSession session(initialSystem);
 
     Renderer renderer(font);
+    Toolbar toolbar;
     AsyncSimulation physics;
 
     sf::Clock frameClock;
@@ -265,29 +273,62 @@ int main(int argc, char** argv) {
 
 
         while (const auto event = window.pollEvent()) {
-            if (const auto* mouse = event->getIf<sf::Event::MouseButtonPressed>(); mouse &&
-                mouse->button == sf::Mouse::Button::Left && session.isPaused() && !session.pendingLaunch()) {
-                const auto bounds = stepButtonBounds(window.getSize());
-                if (bounds && bounds->contains(window.mapPixelToCoords(mouse->position))) {
-                    if (physics.stepOnce(session)) { frameClock.restart(); elapsed = 0; }
-                    continue; // A button press must never start an asteroid launch.
+            // Route toolbar actions through the same keyboard paths as shortcuts.
+            // Consume panel presses (including disabled buttons and padding) so
+            // clicking controls never selects a body or creates a launch draft.
+            sf::Keyboard::Key command = sf::Keyboard::Key::Unknown;
+            if (const auto* mouse = event->getIf<sf::Event::MouseButtonPressed>()) {
+                const auto point = window.mapPixelToCoords(mouse->position);
+                const auto panel = toolbarBounds(window.getSize());
+                if (panel && panel->contains(point)) {
+                    if (mouse->button == sf::Mouse::Button::Left) {
+                        if (const auto action = toolbarActionAt(window.getSize(), point, session, physics.busy())) {
+                            switch (*action) {
+                                case ToolbarAction::Select: command = sf::Keyboard::Key::Num1; break;
+                                case ToolbarAction::Launch: command = sf::Keyboard::Key::Num2; break;
+                                case ToolbarAction::Pause: command = sf::Keyboard::Key::Space; break;
+                                case ToolbarAction::Step: command = sf::Keyboard::Key::N; break;
+                                case ToolbarAction::Edit: command = sf::Keyboard::Key::F2; break;
+                                case ToolbarAction::Save: command = sf::Keyboard::Key::F5; break;
+                                case ToolbarAction::Load: command = sf::Keyboard::Key::F9; break;
+                                case ToolbarAction::Reset: command = sf::Keyboard::Key::R; break;
+                                case ToolbarAction::Fit: command = sf::Keyboard::Key::Home; break;
+                            }
+                        }
+                    }
+                    if (command == sf::Keyboard::Key::Unknown) continue;
+                } else if (renderer.hudContains(point)) {
+                    continue;
                 }
             }
-            if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key && key->code == sf::Keyboard::Key::N) {
+            if (const auto* mouse = event->getIf<sf::Event::MouseButtonReleased>()) {
+                const auto point = window.mapPixelToCoords(mouse->position);
+                const auto panel = toolbarBounds(window.getSize());
+                if ((panel && panel->contains(point)) || renderer.hudContains(point)) {
+                    camera.dragging = false;
+                    if (session.pendingLaunch()) {
+                        session.cancelLaunch();
+                        physics.cancel();
+                        frameClock.restart(); elapsed = 0;
+                    }
+                    continue;
+                }
+            }
+            if (const auto* key = event->getIf<sf::Event::KeyPressed>()) command = key->code;
+            if (command == sf::Keyboard::Key::N) {
                 if (physics.stepOnce(session)) {
                     frameClock.restart();
                     elapsed = 0;
                 }
                 continue;
             }
-            if (const auto* key = event->getIf<sf::Event::KeyPressed>(); key &&
-                (key->code == sf::Keyboard::Key::F2 || key->code == sf::Keyboard::Key::F5 || key->code == sf::Keyboard::Key::F9)) {
+            if (command == sf::Keyboard::Key::F2 || command == sf::Keyboard::Key::F5 || command == sf::Keyboard::Key::F9) {
                 physics.cancel();
                 if (session.pendingLaunch()) session.cancelLaunch();
                 camera.dragging = false;
                 bool loaded = false;
-                if (key->code == sf::Keyboard::Key::F2) showBodyEditor(window, font, session);
-                else loaded = showSaveMenu(window, font, session, key->code == sf::Keyboard::Key::F5);
+                if (command == sf::Keyboard::Key::F2) showBodyEditor(window, font, session);
+                else loaded = showSaveMenu(window, font, session, command == sf::Keyboard::Key::F5);
                 if (!window.isOpen()) break;
                 camera.resize(window.getSize());
                 window.setView(sf::View(sf::FloatRect({0.f, 0.f},
@@ -303,7 +344,9 @@ int main(int argc, char** argv) {
                 continue;
             }
             const auto revision = session.stateRevision();
-            handleEvent(*event, window, session, camera, renderer, frameClock);
+            if (event->is<sf::Event::MouseButtonPressed>() && command != sf::Keyboard::Key::Unknown)
+                handleKey(command, session, camera, frameClock);
+            else handleEvent(*event, window, session, camera, renderer, frameClock);
             if (revision != session.stateRevision()) {
                 physics.cancel();
                 elapsed = 0;
@@ -320,7 +363,8 @@ int main(int argc, char** argv) {
         window.clear();
 
         followSelectedBody(session, camera);
-        renderer.draw(window, session, camera, frameMs, physicsMs, session.isPaused() && physics.busy());
+        renderer.draw(window, session, camera, frameMs, physicsMs);
+        toolbar.draw(window, font, session, session.isPaused() && physics.busy());
         window.display();
     }
 

@@ -92,12 +92,23 @@ mode is kept across reset/load as a session preference, not stored in snapshots.
 
 ## Experiment controls
 
-- **Space** pauses/resumes. While paused, click **Step 30 min** at the bottom
-  right or press **N** to advance exactly one 1800-second physics step and stay
+The bottom toolbar provides Select, Launch, Pause/Resume, Step, Edit, Save, Load,
+Reset, and Fit controls. The active mouse tool is highlighted and named in the
+status panel. Buttons wrap into rows as the window narrows; keyboard shortcuts
+remain available when the window is too small for the toolbar.
+
+- **Select (1)** is the default tool. Click a body to inspect it; click empty
+  space to deselect. Choose **Launch (2)**, then left-drag in the scene to aim
+  and release to launch an asteroid. Shift-click selects in either tool.
+  Switching tools cancels an aiming draft. Clicks on the toolbar or status panel
+  never launch asteroids; releasing a launch over either panel cancels it.
+  Right-drag pans and the mouse wheel zooms in either tool.
+- **Space** or **Pause/Resume** pauses/resumes. While paused, click **Step 30 min**
+  in the toolbar or press **N** to advance exactly one 1800-second physics step and stay
   paused. This uses the background physics worker, independent of playback
   speed. Repeated presses while a step is pending do not queue extra steps.
   Reset, load, launch, edit, undo, and resuming discard an obsolete pending step.
-- **Shift-click** selects a body; **F2** opens its editor. Change mass, radius,
+- **Edit** or **F2** opens the selected body's editor. Change mass, radius,
   or X/Y velocity in SI units, using scientific notation if desired. Click a
   field or use Tab/Shift+Tab; Enter or **Apply and pause** commits all fields
   together. Invalid values keep the editor open without changing the scene.
@@ -113,7 +124,7 @@ mode is kept across reset/load as a session preference, not stored in snapshots.
   not saved in snapshots or copied into physics requests.
 - **F1** expands/collapses the help panel, which starts collapsed. Selected-body
   details and warnings remain visible in the compact view. Keyboard stepping is
-  available even when the window is too small to display the step button.
+  available even when the window is too small to display the toolbar.
 
 Opening the body editor holds simulation time and cancels an asteroid being
 aimed. Time spent in the editor never becomes playback catch-up time. Edits

@@ -7,7 +7,6 @@
 #include "trail_batch.hpp"
 #include "preview_batch.hpp"
 #include "async_accuracy.hpp"
-#include "step_control.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -19,13 +18,11 @@ namespace {
     class StatusDisplay {
         sf::Text text;
         sf::RectangleShape background;
-        sf::Text stepText;
-        sf::RectangleShape stepBackground;
         string contents;
         AsyncAccuracy accuracyWorker;
 
     public:
-        explicit StatusDisplay(const sf::Font& font) : text(font, "", 14), stepText(font, "", 14) {
+        explicit StatusDisplay(const sf::Font& font) : text(font, "", 14) {
             contents.reserve(2048);
             text.setPosition({
                     12, 10});
@@ -35,13 +32,16 @@ namespace {
             background.setFillColor(sf::Color(12, 16, 24, 220));
         }
 
+        bool contains(sf::Vector2f point) const { return background.getGlobalBounds().contains(point); }
+
         void draw(sf::RenderWindow& window, const SimulationSession& session,
-            const PerformanceStats& performance, const string& previewError, bool previewLimited, bool stepping) {
+            const PerformanceStats& performance, const string& previewError, bool previewLimited) {
             char row[320];
             snprintf(row, sizeof(row), "%s | %.2gx | Day %.2f | %zu bodies\n",
                 session.pendingLaunch() ? "Aiming" : (session.isPaused() ? "Paused" : "Running"), session.speed(),
                 session.elapsedTime() / 86400.0, session.getSystem().getBodies().size());
             contents = row;
+            contents += session.mouseTool == MouseTool::Select ? "Tool: Select (1) | Launch (2)\n" : "Tool: Launch (2) | Select (1)\n";
             if (session.getSystem().accuracyLimitReached()) {
                 contents += "WARNING: Accuracy limit reached; results may be unreliable.\n";
                 contents += session.getSystem().usesFineSteps()
@@ -56,9 +56,9 @@ namespace {
                     ? "P: integration = Fine (up to 16384 substeps)\n"
                     : "P: integration = Standard (up to 4096 substeps)\n";
                 contents += "Up/Down: speed | R: reset | Home: fit all bodies\n"
-                    "Shift-click: select | F: follow | Esc: deselect\n"
+                    "Select tool: click a body | F: follow | Esc: deselect\n"
                     "F2: edit selected body | Ctrl+Z: undo launch/edit\n"
-                    "Left-drag: launch asteroid | Right-drag: pan | Wheel: zoom\n"
+                    "Launch tool: left-drag | Right-drag: pan | Wheel: zoom\n"
                     "F3: performance | F4: accuracy | F5: save | F9: load\n"
                     "Q/E: mass /10 or x10 | Z/X: radius /2 or x2\n";
             } else {
@@ -138,7 +138,7 @@ namespace {
                     body.getX(), body.getY());
                 contents += row;
             } else {
-                contents += "\nShift-click a body to inspect it.";
+                contents += "\nSelect tool: click a body to inspect it.";
             }
 
             text.setString(contents);
@@ -147,19 +147,6 @@ namespace {
                     bounds.size.x + 18, bounds.size.y + 18});
             window.draw(background);
             window.draw(text);
-            if (session.isPaused() && !session.pendingLaunch()) {
-                if (const auto bounds = stepButtonBounds(window.getSize())) {
-                    stepBackground.setPosition(bounds->position);
-                    stepBackground.setSize(bounds->size);
-                    stepBackground.setFillColor(stepping ? sf::Color(29, 39, 57) : sf::Color(40, 79, 116));
-                    stepBackground.setOutlineThickness(1);
-                    stepBackground.setOutlineColor(sf::Color(100, 193, 230));
-                    stepText.setPosition(bounds->position + sf::Vector2f(12, 8));
-                    stepText.setString(stepping ? "Stepping..." : "Step 30 min (N)");
-                    window.draw(stepBackground);
-                    window.draw(stepText);
-                }
-            }
         }
     };
 
@@ -323,7 +310,7 @@ struct Renderer::Impl {
     }
 
     void draw(sf::RenderWindow& window, const SimulationSession& session, const Camera& camera,
-        double frameMs, double physicsMs, bool stepping) {
+        double frameMs, double physicsMs) {
         const auto renderStart = std::chrono::steady_clock::now();
         const auto& bodies = session.getSystem().getBodies();
         PerformanceSample sample;
@@ -337,7 +324,7 @@ struct Renderer::Impl {
         drawBodies(window, bodies, camera);
         drawSelection(window, session, camera);
         drawLaunch(window, session, camera);
-        statusDisplay.draw(window, session, performance, preview.error(), preview.accuracyLimitReached(), stepping);
+        statusDisplay.draw(window, session, performance, preview.error(), preview.accuracyLimitReached());
         // Include markers and HUD (including accuracy calculations), which
         // are absent from the component timers. Presentation and frame-cap
         // waiting happen in main, outside this render-submission measurement.
@@ -348,9 +335,10 @@ struct Renderer::Impl {
 };
 Renderer::Renderer(const sf::Font& font) : impl(std::make_unique<Impl>(font)) {}
 Renderer::~Renderer() = default;
+bool Renderer::hudContains(sf::Vector2f point) const { return impl->statusDisplay.contains(point); }
 void Renderer::draw(sf::RenderWindow& window, const SimulationSession& session, const Camera& camera,
-    double frameMs, double physicsMs, bool stepping) {
-    impl->draw(window, session, camera, frameMs, physicsMs, stepping);
+    double frameMs, double physicsMs) {
+    impl->draw(window, session, camera, frameMs, physicsMs);
 }
 
 optional<size_t> Renderer::pickBody(sf::Vector2f mouse, const vector<Planet>& bodies,

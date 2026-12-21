@@ -21,7 +21,7 @@ const sf::FloatRect applyRect({530, 475}, {230, 44});
 
 bool showBodyEditor(sf::RenderWindow& window, const sf::Font& font, SimulationSession& session) {
     if (!session.selectedBody() || *session.selectedBody() >= session.getSystem().getBodies().size()) {
-        session.fileStatus = "Shift-click a body, then press F2 to edit it.";
+        session.fileStatus = "Use Select (1) to click a body, then choose Edit (F2).";
         return false;
     }
     const auto& selected = session.getSystem().getBodies()[*session.selectedBody()];
