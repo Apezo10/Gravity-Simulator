@@ -177,6 +177,10 @@ selection, and conservation baselines restart when loading. Reset starts time at
 zero, using the loaded bodies. The versioned JSON format supports up to 10000
 bodies and 16 MiB per file. Use distinct names to keep multiple experiments.
 
+Custom setup and asteroid launches share the 10000-body snapshot limit. At the
+limit, launches are rejected before forecasting or committing, preserving the
+scene and undo history. A merge frees space for another launch.
+
 Snapshots use the same body limits as custom setup: position within +/-1e20 m,
 velocity within +/-1e8 m/s, radius from 1e-3 to 1e15 m, and mass from 1e-12 to
 1e40 kg. Out-of-range snapshots are rejected without changing the scene. Saving

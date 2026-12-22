@@ -73,9 +73,16 @@ int main() {
             require(system.getBodies().size() == 2, "GUI setup lost a body");
             require(system.getBodies()[0].getX() == -1.5e11 &&
                 system.getBodies()[0].getYVelocity() == 2.98e4, "GUI values changed");
-            draft.bodies.resize(1000);
+            draft.bodies.resize(InputLimits::maxBodies - 1, system.getBodies().front());
+            draft.fields = valid;
+            require(draft.addBody() && draft.bodies.size() == InputLimits::maxBodies,
+                "GUI rejected the last supported body");
+            require(draft.finish(system) && system.getBodies().size() == InputLimits::maxBodies,
+                "GUI rejected a full supported setup");
             draft.fields = valid;
             require(!draft.addBody(), "GUI body limit exceeded");
+            require(draft.bodies.size() == InputLimits::maxBodies && draft.fields == valid,
+                "Rejected GUI body changed the setup draft");
         }
 
         // Inclusive bounds and adjacent rejected values share one policy across UIs.
@@ -109,12 +116,22 @@ int main() {
 
         const string body = "-1.5e11\n0\n0\n2.98e4\n6.371e6\n5.972e24\n";
         {
-            ConsoleInput io("no\nabc\n0\n-1\n1.5\n1001\n999999999999999999999\n1 junk\n1\n" + body);
+            ConsoleInput io("no\nabc\n0\n-1\n1.5\n" + to_string(InputLimits::maxBodies + 1) +
+                "\n999999999999999999999\n1 junk\n1\n" + body);
             PlanetSystem system;
             require(chooseSetup(system), "Count retry failed");
             require(system.getBodies().size() == 1, "Wrong count");
             const auto& p = system.getBodies()[0];
             require(p.getX() == -1.5e11 && p.getYVelocity() == 2.98e4, "Valid signed/scientific values changed");
+        }
+
+        {
+            string input = "no\n" + to_string(InputLimits::maxBodies) + "\n";
+            for (size_t i = 0; i < InputLimits::maxBodies; ++i) input += body;
+            ConsoleInput io(input);
+            PlanetSystem system;
+            require(chooseSetup(system) && system.getBodies().size() == InputLimits::maxBodies,
+                "Console setup rejected the shared body limit");
         }
 
         const vector<string> fields = {

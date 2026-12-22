@@ -79,11 +79,14 @@ namespace {
 
 
         // Bound manual allocation and the quadratic gravity workload.
-        if (!readNumber("How many planets would you like in the sim (1-1000): ", size,
+        const auto countLimit = to_string(InputLimits::maxBodies);
+        const auto prompt = "How many planets would you like in the sim (1-" + countLimit + "): ";
+        const auto error = "Enter a whole number from 1 to " + countLimit + ".";
+        if (!readNumber(prompt.c_str(), size,
             [](int count) {
-                return count >= 1 && count <= 1000;
+                return count >= 1 && static_cast<size_t>(count) <= InputLimits::maxBodies;
             },
-            "Enter a whole number from 1 to 1000.")) {
+            error.c_str())) {
             return false;
         }
 

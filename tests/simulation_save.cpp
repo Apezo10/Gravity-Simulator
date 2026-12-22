@@ -88,12 +88,81 @@ void checkAccuracySnapshots(const std::filesystem::path& path) {
     }
 }
 
+void checkBodyCountLimit(const std::filesystem::path& path) {
+    PlanetSystem initial;
+    initial.setBodies(std::vector<Planet>(InputLimits::maxBodies - 1,
+        Planet(0, 0, 0, 0, 1, 1)));
+    SimulationSession session(initial);
+    session.setPaused(true);
+    session.beginLaunch(1e12, 0);
+    require(session.pendingLaunch().has_value(), "Last supported launch could not be aimed");
+    session.finishLaunch();
+    require(session.getSystem().getBodies().size() == InputLimits::maxBodies && session.canUndo(),
+        "Last supported launch did not commit");
+    session.selectBody(InputLimits::maxBodies - 1);
+    const auto revision = session.stateRevision();
+    const auto baseline = session.getAccuracyBaselineBodies();
+    const auto assertUnchanged = [&] {
+        require(session.getSystem().getBodies().size() == InputLimits::maxBodies &&
+            session.getTrails().size() == InputLimits::maxBodies &&
+            session.getTrails().back().count == 1 && session.stateRevision() == revision &&
+            session.getAccuracyBaselineBodies() == baseline && session.isPaused() &&
+            session.elapsedTime() == 0 && session.selectedBody() == InputLimits::maxBodies - 1 &&
+            session.canUndo() && !session.pendingLaunch() &&
+            session.fileStatus.find(InputLimits::bodyCountError()) != std::string::npos,
+            "Rejected full-scene launch changed session state or omitted its limit message");
+    };
+    session.addAsteroid(2e12, 0);
+    assertUnchanged();
+    session.beginLaunch(2e12, 0);
+    assertUnchanged();
+    // Commit must recheck capacity even if a draft bypassed beginLaunch.
+    SimulationSessionTestAccess::launch(session) = AsteroidLaunch{2e12, 0};
+    session.finishLaunch();
+    require(!session.pendingLaunch() && session.getSystem().getBodies().size() == InputLimits::maxBodies &&
+        session.getAccuracyBaselineBodies() == baseline,
+        "Full-scene launch bypassed the commit guard");
+    AsteroidLaunch draft{2e12, 0};
+    require(draft.addTo(initial), "Last supported direct draft was rejected");
+    require(!draft.addTo(initial) && initial.getBodies().size() == InputLimits::maxBodies,
+        "Direct draft exceeded the body limit");
+    std::string error;
+    require(saveSimulation(session, path, error), "Full supported scene could not be saved");
+    require(session.undo() && session.getSystem().getBodies().size() == InputLimits::maxBodies - 1 &&
+        !session.canUndo(), "Rejected launches consumed undo history");
+    require(loadSimulation(session, path, error) &&
+        session.getSystem().getBodies().size() == InputLimits::maxBodies,
+        "Full supported scene could not be loaded");
+    // Oversized saves must still be rejected without replacing the usable file.
+    SimulationSessionTestAccess::system(session).addAsteroid(3e12, 0);
+    require(!saveSimulation(session, path, error) && !error.empty(), "Oversized scene was saved");
+    require(loadSimulation(session, path, error) &&
+        session.getSystem().getBodies().size() == InputLimits::maxBodies,
+        "Rejected oversized save replaced the existing snapshot");
+    const auto loadedRevision = session.stateRevision();
+    const auto loadedBaseline = session.getAccuracyBaselineBodies();
+    {
+        std::ofstream output(path, std::ios::binary | std::ios::trunc);
+        output << R"({"version":2,"accuracy_limited":false,"elapsed_seconds":0,"speed_quarters":4, "launch_mass":1e12,"launch_radius":1000,"bodies":[)";
+        for (std::size_t i = 0; i <= InputLimits::maxBodies; ++i) {
+            if (i) output << ',';
+            output << R"({"name":"","x":0,"y":0,"vx":0,"vy":0,"radius":1,"mass":1,"color":[1,2,3],"black_hole":false})";
+        }
+        output << "]}";
+    }
+    require(!loadSimulation(session, path, error) && !error.empty() &&
+        session.stateRevision() == loadedRevision && session.getAccuracyBaselineBodies() == loadedBaseline &&
+        session.getSystem().getBodies().size() == InputLimits::maxBodies,
+        "Oversized snapshot loaded or changed the live scene");
+}
+
 int main() {
     // CTest runs in the build directory; keep all fixtures isolated there.
     const auto directory = std::filesystem::current_path() / "simulation-save-fixtures";
     try {
         std::filesystem::create_directories(directory);
         const auto path = directory / "scene.json";
+        checkBodyCountLimit(path);
         checkAccuracySnapshots(path);
         {
             PlanetSystem empty;

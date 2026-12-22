@@ -25,7 +25,7 @@ struct AsteroidLaunch {
     }
 
     bool addTo(PlanetSystem& system) const {
-        if (invalidField()) return false;
+        if (invalidField() || system.getBodies().size() >= InputLimits::maxBodies) return false;
         system.addAsteroid(x, y, vx, vy, radius, mass);
         return true;
     }
@@ -64,6 +64,10 @@ class SimulationSession {
     std::deque<UndoState> undoHistory;
 
     bool validateLaunch(const AsteroidLaunch& draft) {
+        if (system.getBodies().size() >= InputLimits::maxBodies) {
+            fileStatus = "Launch rejected: " + InputLimits::bodyCountError();
+            return false;
+        }
         const auto field = draft.invalidField();
         if (!field) return true;
         fileStatus = std::string("Launch rejected: ") + InputLimits::error(*field);

@@ -1,10 +1,17 @@
 #pragma once
 #include <cmath>
 #include <cstddef>
+#include <string>
 
 // Supported setup and snapshot ranges in SI units. Leave ample arithmetic headroom for
 // gravitational acceleration, integration, merging and energy diagnostics.
 namespace InputLimits {
+    inline constexpr std::size_t maxBodies = 10000;
+
+    inline std::string bodyCountError() {
+        return "Limit reached: " + std::to_string(maxBodies) + " bodies.";
+    }
+
     inline constexpr double maxPosition = 1e20;
     inline constexpr double maxVelocity = 1e8;
     inline constexpr double minRadius = 1e-3;

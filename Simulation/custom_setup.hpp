@@ -19,8 +19,8 @@ struct CustomSetup {
     }
 
     bool addBody() {
-        if (bodies.size() >= 1000) {
-            error = "Limit reached: 1000 bodies.";
+        if (bodies.size() >= InputLimits::maxBodies) {
+            error = InputLimits::bodyCountError();
             return false;
         }
         std::array<double, 6> values{};
@@ -46,6 +46,10 @@ struct CustomSetup {
     }
 
     bool finish(PlanetSystem& system) {
+        if (bodies.size() > InputLimits::maxBodies) {
+            error = InputLimits::bodyCountError();
+            return false;
+        }
         if (hasDraft() && !addBody()) return false;
         if (bodies.empty()) {
             error = "Add at least one body to start.";

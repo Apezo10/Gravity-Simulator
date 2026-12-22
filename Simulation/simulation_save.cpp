@@ -14,7 +14,6 @@
 namespace {
 using nlohmann::json;
 constexpr std::uintmax_t maxFileBytes = 16 * 1024 * 1024;
-constexpr std::size_t maxBodies = 10000;
 
 double number(const json& object, const char* key, bool positive = false) {
     const auto& value = object.at(key);
@@ -61,8 +60,9 @@ Snapshot decode(const json& root) {
     if (snapshot.mass < 1 || snapshot.mass > 1e30 || snapshot.radius < 1 || snapshot.radius > 1e9)
         throw std::runtime_error("Launch properties are outside supported bounds.");
     const auto& bodies = root.at("bodies");
-    if (!bodies.is_array() || bodies.size() > maxBodies)
-        throw std::runtime_error("Save must contain an array of at most 10000 bodies.");
+    if (!bodies.is_array() || bodies.size() > InputLimits::maxBodies)
+        throw std::runtime_error("Save must contain an array of at most " +
+            std::to_string(InputLimits::maxBodies) + " bodies.");
     for (const auto& body : bodies) {
         const auto& color = body.at("color");
         if (!color.is_array() || color.size() != 3)
