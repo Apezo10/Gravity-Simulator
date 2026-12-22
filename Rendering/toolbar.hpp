@@ -1,11 +1,32 @@
 #pragma once
 #include "menu_cache.hpp"
 #include "simulation_session.hpp"
+#include "application_command.hpp"
 #include <array>
 #include <optional>
 
 enum class ToolbarAction { Select, Launch, Pause, Step, Edit, Save, Load, Reset, Fit, Preview, Horizon, Paths, Count };
 inline constexpr unsigned toolbarActionCount = static_cast<unsigned>(ToolbarAction::Count);
+
+inline std::optional<ApplicationCommand> toolbarCommand(ToolbarAction action) {
+    using Command = ApplicationCommand;
+    switch (action) {
+        case ToolbarAction::Select: return Command::Select;
+        case ToolbarAction::Launch: return Command::Launch;
+        case ToolbarAction::Pause: return Command::Pause;
+        case ToolbarAction::Step: return Command::Step;
+        case ToolbarAction::Edit: return Command::Edit;
+        case ToolbarAction::Save: return Command::Save;
+        case ToolbarAction::Load: return Command::Load;
+        case ToolbarAction::Reset: return Command::Reset;
+        case ToolbarAction::Fit: return Command::Fit;
+        case ToolbarAction::Preview: return Command::Preview;
+        case ToolbarAction::Horizon: return Command::Horizon;
+        case ToolbarAction::Paths: return Command::Paths;
+        case ToolbarAction::Count: return std::nullopt;
+    }
+    return std::nullopt;
+}
 
 struct ToolbarButton {
     ToolbarAction action;

@@ -194,6 +194,12 @@ velocity. Rejection preserves the scene and undo history.
 
 ## Checks
 
+Keyboard shortcuts and toolbar actions dispatch shared application commands through
+`ApplicationController`. It handles scene input, panel hit testing, and physics
+cancellation, returning window, dialog, and timing effects to the main loop.
+Controller tests exercise SFML events without opening a window, including disabled
+controls, launch cancellation, selection, and repeated manual stepping.
+
 Simulation bodies, trails, selection, pause state, elapsed time, and launch drafts
 are exposed through read-only session accessors. Change controls through session
 methods so physics revisions invalidate pending physics work. Selection has its
