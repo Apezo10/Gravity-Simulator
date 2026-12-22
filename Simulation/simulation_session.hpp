@@ -83,8 +83,10 @@ class SimulationSession {
 
     void restartTrails() {
         const auto& bodies = system.getBodies();
-        trails.assign(bodies.size(), OrbitTrail{});
-        for (std::size_t i = 0; i < bodies.size(); ++i) trails[i].add(bodies[i]);
+        // Fresh buffers release high-water storage after reset/load/undo.
+        std::vector<OrbitTrail> fresh(bodies.size());
+        for (std::size_t i = 0; i < bodies.size(); ++i) fresh[i].add(bodies[i]);
+        trails.swap(fresh);
     }
 
     void applyTrailMerge(std::size_t survivorIndex, std::size_t removedIndex) {
@@ -358,13 +360,7 @@ public:
         following = false;
         selectBody(std::nullopt);
         elapsedSeconds = 0;
-        trails.assign(initialBodies.size(), OrbitTrail{
-            });
-
-
-        for (std::size_t i = 0; i < trails.size(); ++i) {
-            trails[i].add(initialBodies[i]);
-        }
+        restartTrails();
     }
 
     void addAsteroid(double x, double y, double vx = 0, double vy = 0) {
@@ -515,9 +511,9 @@ public:
                 }
             }
         }
-        // Shift only small indices during replay, then compact each surviving
-        // history at most once. Dense merges must not repeatedly move 16 KiB
-        // trail buffers on the UI thread. Erasure preserves survivor order.
+        // Replay against stable slots, then transfer each surviving buffer's
+        // ownership at most once. Erasure preserves survivor order without
+        // copying stored samples on the UI thread.
         if (hasMerges) {
             for (std::size_t i = 0; i < survivors.size(); ++i) {
                 if (i != survivors[i]) trails[i] = std::move(trails[survivors[i]]);

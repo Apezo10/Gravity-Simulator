@@ -114,18 +114,21 @@ int main() {
         history.faster();
         auto historyReference = history;
         auto* const historyStorage = history.getTrails().data();
+        auto* const historyPointStorage = history.getTrails()[0].points.data();
         AsyncSimulation historyWorker;
         historyReference.advance(250000);
         historyWorker.advance(history, 250000);
         finish(historyWorker, history);
         equal(history, historyReference);
-        require(history.getTrails().data() == historyStorage,
+        require(history.getTrails().data() == historyStorage &&
+            history.getTrails()[0].points.data() == historyPointStorage,
             "Worker replaced existing trail storage instead of appending samples");
         historyReference.advance(1); // No physics step or trail event is due.
         historyWorker.advance(history, 1);
         finish(historyWorker, history);
         equal(history, historyReference);
-        require(history.getTrails().data() == historyStorage, "Empty batch replaced trail storage");
+        require(history.getTrails().data() == historyStorage &&
+            history.getTrails()[0].points.data() == historyPointStorage, "Empty batch replaced trail storage");
 
         // Both collisions occur between trail samples, with samples before,
         // between and after them. The spectator's history must remain intact

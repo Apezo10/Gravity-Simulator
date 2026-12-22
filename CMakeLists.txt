@@ -101,6 +101,10 @@ include(CPack)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(orbit_trail_tests tests/orbit_trail.cpp)
+    target_link_libraries(orbit_trail_tests PRIVATE simulation)
+    add_test(NAME orbit_trail COMMAND orbit_trail_tests)
+    set_tests_properties(orbit_trail PROPERTIES TIMEOUT 15)
     if(SIM_BUILD_BENCHMARKS)
         # Functional smoke check only: CI machines do not enforce speed thresholds.
         add_test(NAME physics_scaling_smoke COMMAND physics_scaling_benchmark

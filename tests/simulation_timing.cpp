@@ -1,6 +1,7 @@
 #include "setup.hpp"
 #include "simulation_timing.hpp"
 #include "orbit_trail.hpp"
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <sstream>

@@ -48,6 +48,14 @@ merge events, which are applied in physics order after the result is accepted.
 Cancelled batches leave visible trail history intact, and trail sampling stays
 tied to simulation time, including when a batch contains several merges.
 
+Trail buffers allocate only when samples arrive and grow geometrically up to the
+same 1024-point ring limit. Empty trails allocate no sample storage; a newly
+seeded body stores one point. Reset, load, undo, and merges release discarded
+history buffers. At 10000 newly seeded bodies, trail objects and sample capacity
+use about 0.56 MB on a 64-bit build, compared with 164 MB for fixed rings
+(both figures exclude allocator overhead). Fully populated trails retain the
+same history length, ring order, and sampling schedule.
+
 Trail rendering simplifies the projected path within half a screen pixel while
 keeping its fade within one alpha level. It preserves sharp turns and end
 tangents, clips against a radius-padded viewport, and keeps visible crossings
