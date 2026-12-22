@@ -248,6 +248,21 @@ tool required by the Windows presets.
 Historical standalone benchmark and collision probes are kept in `experiments/`;
 they are not part of the automated test suite.
 
+For repeatable integration and background-forecast scaling measurements:
+
+```powershell
+cmake --preset release -DSIM_BUILD_BENCHMARKS=ON
+cmake --build --preset release --target physics_scaling_benchmark
+./build/release/physics_scaling_benchmark.exe --counts 100,1000,3000 --steps 12 --runs 3 --days 1
+```
+
+The optional benchmark emits CSV to stdout and build metadata to stderr. It reports
+integration time per step, time to the first forecast samples, and full forecast
+latency for all-body and selected-body paths. Each workload has one warmup followed
+by the requested measured runs. CI builds the benchmark and runs a small correctness
+smoke check without enforcing machine-dependent performance thresholds.
+See [benchmark methodology and recorded results](experiments/README.md).
+
 ```powershell
 cmake --preset release
 cmake --build --preset release

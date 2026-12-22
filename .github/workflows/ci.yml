@@ -35,7 +35,7 @@ jobs:
         run: >-
           cmake -S . -B build/ci -G Ninja
           -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-          -DSFML_USE_SYSTEM_DEPS=ON
+          -DSFML_USE_SYSTEM_DEPS=ON -DSIM_BUILD_BENCHMARKS=ON
 
       - name: Build application and tests
         run: cmake --build build/ci --parallel 2
@@ -75,7 +75,7 @@ jobs:
           cmake -S . -B build/sanitizers -G Ninja
           -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DBUILD_TESTING=ON -DSFML_USE_SYSTEM_DEPS=ON
-          -DSIM_ENABLE_SANITIZERS=ON
+          -DSIM_ENABLE_SANITIZERS=ON -DSIM_BUILD_BENCHMARKS=ON
 
       - name: Build application and tests
         run: cmake --build build/sanitizers --parallel 2
@@ -115,7 +115,7 @@ jobs:
       - name: Configure a fresh Release build
         run: >-
           cmake -S . -B build/ci-windows -G Ninja
-          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DSIM_BUILD_BENCHMARKS=ON
 
       - name: Build application and tests
         run: cmake --build build/ci-windows --parallel 2

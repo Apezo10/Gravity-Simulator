@@ -49,6 +49,16 @@ target_link_libraries(simulation_save PUBLIC simulation PRIVATE nlohmann_json::n
 add_library(simulation_setup STATIC Simulation/setup.cpp)
 target_link_libraries(simulation_setup PUBLIC simulation)
 
+option(SIM_BUILD_BENCHMARKS "Build reproducible physics and forecast scaling benchmarks" OFF)
+if(SIM_BUILD_BENCHMARKS)
+    add_executable(physics_scaling_benchmark experiments/physics_scaling.cpp)
+    target_link_libraries(physics_scaling_benchmark PRIVATE simulation Threads::Threads)
+    target_compile_definitions(physics_scaling_benchmark PRIVATE
+        SIM_BENCHMARK_COMPILER="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+        SIM_BENCHMARK_CONFIG="$<CONFIG>"
+        SIM_BENCHMARK_SANITIZERS="$<BOOL:${SIM_ENABLE_SANITIZERS}>")
+endif()
+
 add_executable(vectors main.cpp Rendering/renderer.cpp Rendering/setup_menu.cpp Rendering/save_menu.cpp Rendering/body_editor.cpp)
 target_link_libraries(vectors PRIVATE simulation_setup simulation_save SFML::Graphics Threads::Threads)
 set(SIM_FONT "${CMAKE_CURRENT_SOURCE_DIR}/Rendering/tuffy.ttf")
@@ -58,6 +68,10 @@ add_custom_target(runtime_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SIM_FONT}" "$<TARGET_FILE_DIR:vectors>/assets/tuffy.ttf"
     VERBATIM)
 add_dependencies(vectors runtime_assets)
+if(SIM_BUILD_BENCHMARKS)
+    # Building only the benchmark target must also stage MinGW runtime DLLs.
+    add_dependencies(physics_scaling_benchmark runtime_assets)
+endif()
 
 install(TARGETS vectors RUNTIME DESTINATION . COMPONENT Runtime)
 install(FILES "${SIM_FONT}" Rendering/asset_licenses.md DESTINATION assets COMPONENT Runtime)
@@ -87,6 +101,14 @@ include(CPack)
 
 include(CTest)
 if(BUILD_TESTING)
+    if(SIM_BUILD_BENCHMARKS)
+        # Functional smoke check only: CI machines do not enforce speed thresholds.
+        add_test(NAME physics_scaling_smoke COMMAND physics_scaling_benchmark
+            --counts 8 --steps 2 --runs 1 --days 1)
+        set_tests_properties(physics_scaling_smoke PROPERTIES TIMEOUT 15)
+        add_test(NAME physics_scaling_invalid_count COMMAND physics_scaling_benchmark --counts 0)
+        set_tests_properties(physics_scaling_invalid_count PROPERTIES WILL_FAIL TRUE TIMEOUT 5)
+    endif()
     add_executable(application_controller_tests tests/application_controller.cpp)
     target_link_libraries(application_controller_tests PRIVATE simulation SFML::Graphics Threads::Threads)
     add_test(NAME application_controller COMMAND application_controller_tests)
