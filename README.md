@@ -212,10 +212,33 @@ preserve pending physics. The session also checks
 each batch's originating session, revision, and fractional playback timing before
 accepting it; stale or already consumed batches cannot overwrite newer state.
 
-GitHub Actions builds the application and runs all tests from a fresh checkout
-on every push and pull request. CI uses Ubuntu, system graphics dependencies,
-and a virtual display with software OpenGL for rendering tests. It does not
-reuse local CMake caches or generated dependency trees.
+GitHub Actions builds the application and runs all tests from fresh checkouts
+on every push and pull request. Linux Release uses system graphics dependencies
+and a virtual display with software OpenGL. A separate Linux Clang build enables
+AddressSanitizer and UndefinedBehaviorSanitizer; sanitizer findings fail the job.
+Leak detection is disabled for this full-suite graphics run because Mesa/X11
+retain process-global allocations. Windows Release uses MSYS2 UCRT64/MinGW and
+Mesa software rendering. It also extracts the portable ZIP and checks its assets
+from another working directory without MSYS2 on PATH, then uploads the verified
+ZIP as a workflow artifact. CI does not reuse local CMake caches or generated
+dependency trees.
+
+To run the sanitizer configuration on Linux with Clang (or GCC), using the same
+graphics dependencies as CI:
+
+```sh
+cmake -S . -B build/sanitizers -G Ninja -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=ON \
+  -DSFML_USE_SYSTEM_DEPS=ON -DSIM_ENABLE_SANITIZERS=ON
+cmake --build build/sanitizers --parallel 2
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 \
+  UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 LIBGL_ALWAYS_SOFTWARE=1 \
+  xvfb-run -a ctest --test-dir build/sanitizers --output-on-failure --no-tests=error
+```
+
+Sanitizers are off by default and require GCC or Clang on a non-Windows platform.
+Enabling the option instruments project libraries, the app, and tests; fetched
+third-party libraries keep their normal build settings.
 
 Build outputs belong in `build/`, `build-*`, or `cmake-build-*` directories,
 which are ignored by Git. Personal preset overrides belong in the ignored

@@ -2,6 +2,17 @@ cmake_minimum_required(VERSION 3.28)
 project(VectorsPractice LANGUAGES CXX)
 find_package(Threads REQUIRED)
 
+option(SIM_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if(SIM_ENABLE_SANITIZERS)
+    if(WIN32 OR NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
+        message(FATAL_ERROR "SIM_ENABLE_SANITIZERS requires GCC or Clang on a non-Windows platform.")
+    endif()
+    add_library(simulation_sanitizers INTERFACE)
+    target_compile_options(simulation_sanitizers INTERFACE
+        -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    target_link_options(simulation_sanitizers INTERFACE -fsanitize=address,undefined)
+endif()
+
 include(FetchContent)
 
 # Build only the SFML modules needed by Graphics, and avoid SFML runtime DLLs.
@@ -24,6 +35,11 @@ FetchContent_Declare(nlohmann_json
 FetchContent_MakeAvailable(nlohmann_json)
 
 add_library(simulation STATIC Simulation/planet_system.cpp)
+if(SIM_ENABLE_SANITIZERS)
+    # Propagate instrumentation to the application and every test, while leaving
+    # fetched third-party libraries on their normal build settings.
+    target_link_libraries(simulation PUBLIC simulation_sanitizers)
+endif()
 target_compile_features(simulation PUBLIC cxx_std_17)
 target_include_directories(simulation PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Simulation" "${CMAKE_CURRENT_SOURCE_DIR}/Rendering")
 
