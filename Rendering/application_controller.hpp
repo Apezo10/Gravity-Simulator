@@ -82,6 +82,7 @@ public:
             case Command::Paths: session.previewSettings.selectedOnly = !session.previewSettings.selectedOnly; break;
             case Command::Help: session.showHelp = !session.showHelp; break;
             case Command::Grid: session.showGrid = !session.showGrid; break;
+            case Command::GravitySolver: session.toggleGravitySolver(); break;
             case Command::DecreaseMass:
                 session.setLaunchProperties(session.asteroidMass() / 10, session.asteroidRadius()); break;
             case Command::IncreaseMass:

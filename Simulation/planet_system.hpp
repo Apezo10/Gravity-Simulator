@@ -6,6 +6,7 @@
 #include <vector>
 
 inline constexpr double G = 6.67430e-11;
+inline constexpr double BARNES_HUT_THETA = 0.3;
 
 class PlanetSystem {
     std::vector<Planet> planets;
@@ -15,6 +16,7 @@ class PlanetSystem {
     double collisionKineticLoss = 0;
     bool fineSteps = false;
     bool accuracyLimited = false;
+    bool approximateGravity = false;
 
     void mergePair(std::size_t first, std::size_t second,
         std::vector<std::pair<std::size_t, std::size_t>>& merges);
@@ -24,7 +26,7 @@ class PlanetSystem {
         std::vector<std::pair<std::size_t, std::size_t>>& merges,
         const SimulationCancellation& cancellation);
     void calculateAccelerations(const SimulationCancellation& cancellation);
-    double encounterStepLimit(const SimulationCancellation& cancellation) const;
+    double encounterStepLimit(double cap, const SimulationCancellation& cancellation) const;
     void updateStep(double dt, std::vector<std::pair<std::size_t, std::size_t>>& merges,
         const SimulationCancellation& cancellation);
 
@@ -51,6 +53,12 @@ public:
     double getCollisionKineticLoss() const { return collisionKineticLoss; }
     bool usesFineSteps() const { return fineSteps; }
     void setFineSteps(bool enabled) { fineSteps = enabled; }
+    bool usesApproximateGravity() const { return approximateGravity; }
+    void setApproximateGravity(bool enabled) {
+        if (approximateGravity == enabled) return;
+        approximateGravity = enabled;
+        accelerationsReady = false;
+    }
     // Sticky for this experiment: later safe steps cannot undo earlier error.
     bool accuracyLimitReached() const { return accuracyLimited; }
 };

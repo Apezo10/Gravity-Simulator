@@ -28,6 +28,7 @@ void checkStaleCommits() {
         [](auto& s) { s.setPaused(true); s.setPaused(false); },
         [](auto& s) { s.faster(); s.slower(); },
         [](auto& s) { s.toggleFineSteps(); s.toggleFineSteps(); },
+        [](auto& s) { s.toggleGravitySolver(); s.toggleGravitySolver(); },
         [](auto& s) { s.beginLaunch(2e12, 0); s.cancelLaunch(); },
         [](auto& s) { s.setLaunchProperties(1e13, 1000); },
         [](auto& s) { s.addAsteroid(2e12, 0); },

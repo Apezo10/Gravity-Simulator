@@ -1,4 +1,5 @@
 #include "planet_system.hpp"
+#include "gravity_tree.hpp"
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -179,6 +180,24 @@ void PlanetSystem::calculateAccelerations(const SimulationCancellation& cancella
         planet.setAcceleration(0.0, 0.0);
     }
 
+    if (approximateGravity && planets.size() > 64) {
+        GravityTree tree;
+        if (tree.build(planets, cancellation)) {
+            for (std::size_t i = 0; i < planets.size(); ++i) {
+                auto& target = planets[i];
+                tree.visitSources(planets, i, BARNES_HUT_THETA, [&](double x, double y, double mass) {
+                    const double dx = x - target.getX(), dy = y - target.getY();
+                    const double distance = vectorLength(dx, dy);
+                    if (distance == 0) return;
+                    const double acceleration = gravityAcceleration(G / distance / distance, mass, distance);
+                    target.addAcceleration(acceleration * (dx / distance), acceleration * (dy / distance));
+                }, cancellation);
+            }
+            accelerationsReady = true;
+            return;
+        }
+    }
+
 
     // Evaluate each pair once, applying gravity in opposite directions.
     for (size_t i = 0; i < planets.size(); ++i) {
@@ -213,8 +232,12 @@ void PlanetSystem::calculateAccelerations(const SimulationCancellation& cancella
     accelerationsReady = true;
 }
 
-double PlanetSystem::encounterStepLimit(const SimulationCancellation& cancellation) const {
-    double limit = numeric_limits<double>::infinity();
+double PlanetSystem::encounterStepLimit(double cap, const SimulationCancellation& cancellation) const {
+    if (planets.size() > 64) {
+        GravityTree tree;
+        if (tree.build(planets, cancellation)) return tree.encounterLimit(planets, G, cap, cancellation);
+    }
+    double limit = cap;
     for (size_t i = 0; i < planets.size(); ++i) {
         cancellation.check();
         for (size_t j = i + 1; j < planets.size(); ++j) {
@@ -255,7 +278,7 @@ vector<pair<size_t, size_t>> PlanetSystem::update(double dt,
     while (remaining > 0) {
         cancellation.check();
         mergeOverlaps(merges, cancellation);
-        const double limit = encounterStepLimit(cancellation);
+        const double limit = encounterStepLimit(min(dt, remaining), cancellation);
         double step = dt;
         while (step > minimumStep && (step > limit || step > remaining)) {
             step *= 0.5;

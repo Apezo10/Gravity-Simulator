@@ -190,6 +190,17 @@ void checkSceneRouting() {
 }
 
 void checkWorkerAndModalRouting() {
+    {
+        Fixture solver;
+        solver.physics.advance(solver.session, 20000);
+        const auto revision = solver.session.stateRevision();
+        const auto effects = solver.key(Key::O);
+        require(solver.session.getSystem().usesApproximateGravity() && !solver.physics.busy() &&
+            effects.resetFrameTime && solver.session.stateRevision() > revision,
+            "Solver shortcut failed to cancel obsolete integration or reset timing");
+        solver.key(Key::O);
+        require(!solver.session.getSystem().usesApproximateGravity(), "Solver shortcut failed to restore exact gravity");
+    }
     Fixture fixture;
     fixture.physics.advance(fixture.session, 20000);
     require(fixture.physics.busy(), "Fixture did not start physics");

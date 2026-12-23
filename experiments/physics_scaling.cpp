@@ -19,6 +19,7 @@ struct Options {
     int runs = 3;
     int days = 1;
     int timeoutSeconds = 120;
+    bool approximate = false;
 };
 
 int positiveInteger(const std::string& text, int maximum) {
@@ -47,12 +48,15 @@ Options parseOptions(int argc, char** argv) {
         else if (flag == "--runs") options.runs = positiveInteger(value, 30);
         else if (flag == "--days") options.days = positiveInteger(value, TrajectoryPreview::days);
         else if (flag == "--timeout-seconds") options.timeoutSeconds = positiveInteger(value, 3600);
-        else throw std::runtime_error("Unknown option: " + flag);
+        else if (flag == "--solver") {
+            if (value != "exact" && value != "tree") throw std::runtime_error("Solver must be exact or tree.");
+            options.approximate = value == "tree";
+        } else throw std::runtime_error("Unknown option: " + flag);
     }
     return options;
 }
 
-PlanetSystem orbitalDisk(std::size_t count) {
+PlanetSystem orbitalDisk(std::size_t count, bool approximate) {
     // Fixed solar-mass primary and low-mass orbiters. Golden-angle spacing and
     // fixed radial extent avoid random seeds and changing the system's size.
     std::vector<Planet> bodies;
@@ -67,6 +71,7 @@ PlanetSystem orbitalDisk(std::size_t count) {
             -speed * std::sin(angle), speed * std::cos(angle), 1000, 1e12);
     }
     PlanetSystem system;
+    system.setApproximateGravity(approximate);
     system.setBodies(std::move(bodies));
     if (!system.update(0).empty()) throw std::runtime_error("Benchmark scene contains overlaps.");
     return system; // Start with a valid acceleration cache, as steady playback does.
@@ -160,14 +165,14 @@ void report(std::size_t count, const char* workload, int steps, int days, const 
         << *std::max_element(total.begin(), total.end()) << ',' << median(total) / steps << ',';
     if (days) std::cout << median(first);
     std::cout << ',' << warmup.points << ',' << std::setprecision(17) << warmup.checksum
-        << std::setprecision(6) << std::endl;
+        << std::setprecision(6) << ',' << (options.approximate ? "tree" : "exact") << std::endl;
 }
 }
 
 int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--help") {
         std::cout << "Usage: physics_scaling_benchmark [--counts 100,1000,3000] [--steps 12] [--runs 3]\n"
-            "       [--days 1] [--timeout-seconds 120]\n"
+            "       [--days 1] [--timeout-seconds 120] [--solver exact|tree]\n"
             "CSV goes to stdout; compiler/build metadata and progress go to stderr.\n";
         return 0;
     }
@@ -176,12 +181,13 @@ int main(int argc, char** argv) {
         std::cerr << "compiler=" << SIM_BENCHMARK_COMPILER << "; configuration=" << SIM_BENCHMARK_CONFIG
             << "; sanitizers=" << SIM_BENCHMARK_SANITIZERS << "; pointer_bits=" << sizeof(void*) * 8
             << "; scenario=orbital_disk; step_seconds=" << PHYSICS_STEP_SECONDS
-            << "; warmup_runs=1; forecast_poll_ms=1\n";
+            << "; warmup_runs=1; forecast_poll_ms=1; solver=" << (options.approximate ? "tree" : "exact")
+            << "; opening_angle=" << BARNES_HUT_THETA << '\n';
         std::cout << "bodies,workload,steps,horizon_days,runs,min_ms,median_ms,max_ms,median_ms_per_step,"
-            "median_first_sample_ms,recorded_points,checksum\n";
+            "median_first_sample_ms,recorded_points,checksum,solver\n";
         for (const auto count : options.counts) {
             std::cerr << "Benchmarking " << count << " bodies...\n";
-            const auto initial = orbitalDisk(count);
+            const auto initial = orbitalDisk(count, options.approximate);
             AsyncTrajectoryPreview worker;
             report(count, "integration", options.steps, 0, options, [&] { return integrate(initial, options); });
             const int forecastSteps = static_cast<int>(options.days * 86400 / PHYSICS_STEP_SECONDS);

@@ -23,10 +23,40 @@ at the coarsest spacing. Grouping and coarser sampling approximate the decorativ
 field only. Existing small-scene appearance checks and clustered reference checks
 guard the exact cases; large-scene tests verify finite geometry and bounded work.
 
-`physics_scaling_benchmark` measures the existing exact solver and background
+`physics_scaling_benchmark` measures the selected gravity solver and background
 forecast worker without opening a window. Build it with `SIM_BUILD_BENCHMARKS=ON`;
 it links the simulation and threading libraries and does not use SFML rendering.
 It is excluded from portable app packages.
+
+The benchmark now accepts `--solver exact|tree` (default `exact`). Solver choice
+is recorded in stderr metadata and in an appended CSV column. Use otherwise
+identical options for comparisons. `tree` enables Barnes-Hut above 64 bodies;
+both modes use the spatial encounter scan. The prior recorded baseline below
+predates that scan and is retained as historical data.
+
+The balanced spatial tree uses median splits, leaf buckets of at most eight
+bodies, mass-weighted centers, and a width/distance opening threshold of 0.3.
+Any node containing the target body is opened to prevent self-force; nearby
+leaves are summed directly. Median splits terminate even for coincident points.
+This is a binary spatial partition applying the
+[Barnes-Hut grouping criterion](https://arborjs.org/docs/barnes-hut), rather than
+a fixed four-child quadtree. Dense/adversarial workloads can approach quadratic
+cost, and ordinary Barnes-Hut traversal does not enforce pairwise force symmetry.
+
+Encounter traversal bounds each target's minimum distance to a node, maximum
+individual source mass, and maximum relative speed from velocity component
+ranges. It prunes only if no source can tighten the current step limit. Leaf
+pairs use the original criterion; outward rounding and conservative slack guard
+pruning boundaries. The search is capped at the largest step the integrator
+could take, so distant pairs that cannot constrain that step need no evaluation.
+This optimization applies to Exact mode too and does not approximate step sizing.
+
+`gravity_tree` tests compare encounter limits to brute force on randomized and
+collinear scenes with mass/speed outliers, compare force error against direct
+sums, and compare ten-day trajectories and conservation for a massive disk.
+They also cover small-scene fallback, collision chains, degenerate bounds,
+cancellation, solver changes, and synchronous/background equivalence. CI runs
+an additional 128-body tree forecast smoke benchmark without timing thresholds.
 
 ```powershell
 cmake --preset release -DSIM_BUILD_BENCHMARKS=ON
@@ -81,7 +111,33 @@ CI enables the target on Linux Release, Linux ASan/UBSan, and Windows Release.
 An eight-body smoke run checks all workloads, sample counts and repeatability;
 an invalid-count check verifies failure. No timing thresholds are used.
 
-## Recorded Windows baseline
+## Spatial solver measurements
+
+Measured on 2026-12-23 on Windows 11 Home 10.0.26300, AMD Ryzen 9 8945HX,
+GNU 15.2.0 UCRT64, 64-bit Release (`-O3 -DNDEBUG`, sanitizers off). Exact and
+tree runs were sequential, with no simultaneous builds or test runs. Each used
+`--counts 100,1000,3000 --steps 12 --runs 3 --days 1`, one warmup per workload,
+and either `--solver exact` or `--solver tree` (opening angle 0.3).
+Raw CSV: [Exact](results/physics_scaling_spatial_exact_windows.csv),
+[Barnes-Hut](results/physics_scaling_spatial_tree_windows.csv).
+
+| Bodies | Exact ms/step | Barnes-Hut ms/step | Exact all-path forecast ms | Barnes-Hut all-path forecast ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 0.143 | 0.226 | 16.30 | 16.06 |
+| 1,000 | 8.396 | 7.875 | 410.08 | 386.04 |
+| 3,000 | 69.358 | 31.918 | 3337.58 | 1548.12 |
+
+At 3000 bodies, conservative encounter pruning alone reduces integration from
+the prior 134.941 ms/step to 69.358 ms/step. Barnes-Hut reduces it further to
+31.918 ms/step, about 2.2 times faster than current Exact and 4.2 times faster
+than the prior baseline. At 100 bodies the tree is slower: tree traversal has
+overhead and is intended for larger populations. These are local measurements,
+not portable timing guarantees. The workload's orbiters have tiny masses compared
+with the primary; matching printed checksums between solvers does not establish
+their accuracy for strongly interacting systems. The separate force-error and
+massive-disk tests provide numerical checks for those cases.
+
+## Recorded Windows baseline (before spatial solver changes)
 
 Measured on 2026-12-22 with Windows 11 Home 10.0.26300, an AMD Ryzen 9 8945HX
 (16 cores / 32 logical processors), and GNU 15.2.0 UCRT64, 64-bit Release
@@ -107,8 +163,6 @@ whole updates, so it does not attribute time to individual functions.
 
 Selected-body forecasts reduce recorded points from 400/4,000/12,000 to four,
 but completion latency remains similar. Reducing path storage cannot remove the
-pairwise integration cost. This supports profiling both pair scans before further
-rendering optimization when targeting scenes with thousands of bodies. An optional
-approximate solver is worth prototyping for that scale, while retaining the exact
-solver as an accuracy reference. Accelerating gravity alone still leaves the
-encounter-limit scan quadratic. No solver or physics behavior is changed here.
+pairwise integration cost. These historical measurements motivated the optional
+Barnes-Hut solver and spatial encounter scan described above. Exact gravity
+remains the default and the reference for numerical comparisons.

@@ -87,6 +87,28 @@ pair scans. Merges capture a new baseline in the same way.
 
 ## Integration accuracy
 
+Press **O** to switch between **Exact** gravity (the default) and **Barnes-Hut**
+gravity for large scenes. Barnes-Hut approximates distant groups using their
+total mass and center of mass, with opening angle 0.3. Nearby sources and groups
+containing the target body are opened. Scenes of 64 bodies or fewer use exact
+gravity in either mode. The HUD always names the selected solver.
+
+Both modes use the same adaptive integrator and swept collision detection.
+Encounter step sizing uses conservative spatial bounds to skip distant groups
+that cannot require a smaller step; it retains the original pair criterion.
+Pathological dense scenes can still require quadratic work. Barnes-Hut forces
+are not pairwise symmetric, so momentum and energy can drift. **F4** reports
+conservation diagnostics calculated from the original pairwise energy formula.
+Use Exact for accuracy-sensitive experiments. Fine steps control integration
+resolution independently and cannot eliminate force approximation error.
+
+Switching solvers cancels obsolete live physics and forecasts, invalidates cached
+accelerations, and preserves the conservation baseline and any existing accuracy
+warning. It cannot repair earlier approximation error; reset/load suitable initial
+conditions to retry. Solver mode survives reset, load, and undo as a session
+preference and is not stored in snapshots. Live integration and forecasts use
+the same selected solver. Invalid/unrepresentable tree inputs use direct scans.
+
 The HUD warns when the adaptive integrator must take a step larger than its
 encounter criterion allows. This warning stays visible even if later steps are
 safe, because earlier integration error remains. It clears only when reset or

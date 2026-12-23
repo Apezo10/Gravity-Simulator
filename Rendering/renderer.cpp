@@ -43,6 +43,9 @@ namespace {
             contents = row;
             contents += session.mouseTool == MouseTool::Select ? "Tool: Select (1) | Launch (2)" : "Tool: Launch (2) | Select (1)";
             contents += session.showGrid ? " | Grid: On (G)\n" : " | Grid: Off (G)\n";
+            contents += session.getSystem().usesApproximateGravity()
+                ? "Gravity: Barnes-Hut (O, approximate) | F4: check drift\n"
+                : "Gravity: Exact (O)\n";
             if (session.getSystem().accuracyLimitReached()) {
                 contents += "WARNING: Accuracy limit reached; results may be unreliable.\n";
                 contents += session.getSystem().usesFineSteps()
@@ -173,6 +176,7 @@ struct Renderer::Impl {
     sf::Clock previewRefresh;
     bool previewWasLaunching = false;
     int previewDays = 0;
+    bool previewApproximateGravity = false;
     std::optional<std::size_t> previewTrackedBody;
 
     PreviewBatch previewBatch;
@@ -215,7 +219,10 @@ struct Renderer::Impl {
         // integrates every body, but stores samples only for the chosen identity.
         const auto trackedBody = launching ? std::optional<std::size_t>(session.getSystem().getBodies().size()) :
             (session.previewSettings.selectedOnly ? session.selectedBody() : std::nullopt);
-        const bool settingsChanged = previewDays != session.previewSettings.days() || previewTrackedBody != trackedBody;
+        // Solver changes replace forecasts immediately, even during throttled
+        // aiming refreshes, and must not retain a path from the other solver.
+        const bool settingsChanged = previewDays != session.previewSettings.days() || previewTrackedBody != trackedBody ||
+            previewApproximateGravity != session.getSystem().usesApproximateGravity();
         const bool modeChanged = launching != previewWasLaunching;
         // Selection leaves the physics revision unchanged. All-body forecasts
         // continue; selected-only forecasts restart through trackedBody above.
@@ -246,6 +253,7 @@ struct Renderer::Impl {
             previewBodies = forecast.getBodies();
             preview.begin(forecast, session.previewSettings.days(), trackedBody);
             previewDays = session.previewSettings.days();
+            previewApproximateGravity = session.getSystem().usesApproximateGravity();
             previewTrackedBody = trackedBody;
             ++previewGeometryRevision;
             previewRevision = session.stateRevision();

@@ -286,6 +286,7 @@ public:
 
     explicit SimulationSession(const PlanetSystem& initial) : initialBodies(initial.getBodies()),
         initialAccuracyLimited(initial.accuracyLimitReached()) {
+        system.setApproximateGravity(initial.usesApproximateGravity());
         reset();
     }
 
@@ -311,6 +312,11 @@ public:
     void toggleFineSteps() {
         system.setFineSteps(!system.usesFineSteps());
         ++revision; // Cancel old live work and regenerate the forecast.
+    }
+
+    void toggleGravitySolver() {
+        system.setApproximateGravity(!system.usesApproximateGravity());
+        ++revision; // Discard work and forecasts using the other solver.
     }
 
     void faster() {
@@ -468,8 +474,10 @@ public:
         auto previous = std::move(undoHistory.back());
         undoHistory.pop_back();
         const bool fine = system.usesFineSteps();
+        const bool approximate = system.usesApproximateGravity();
         system = std::move(previous.system);
         system.setFineSteps(fine);
+        system.setApproximateGravity(approximate);
         timing = previous.timing;
         stepsSinceTrailSample = previous.stepsSinceTrailSample;
         elapsedSeconds = previous.elapsedSeconds;
