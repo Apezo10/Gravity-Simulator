@@ -6,6 +6,7 @@
 #include <limits>
 #include <vector>
 #include <chrono>
+#include <array>
 
 class Grid {
 
@@ -31,9 +32,41 @@ private:
     };
 
     std::vector<GravityWell> wells;
+    std::vector<GravityWell> distortionWells;
+    unsigned sampleSpacing = 5;
     Camera lastCamera;
     bool ready = false;
     std::chrono::steady_clock::time_point lastRefresh{};
+
+    void prepareDistortion(const Camera& camera) {
+        distortionWells.clear();
+        // This is a decorative field, not the force solver. Keep small scenes
+        // exact; large scenes use at most 64 depth-weighted spatial groups.
+        // Edge cells also retain off-screen bodies instead of dropping their
+        // influence. Group by visual depth, which is nonlinear in body mass.
+        if (wells.size() <= 64) {
+            distortionWells = wells;
+            return;
+        }
+        std::array<GravityWell, 64> groups{};
+        const auto cell = [](double position, unsigned extent) {
+            const double fraction = position / std::max(1u, extent);
+            return static_cast<unsigned>(std::clamp(fraction * 6 + 1, 0.0, 7.0));
+        };
+        for (const auto& well : wells) {
+            if (!(well.depth > 0)) continue;
+            const auto screen = camera.toScreen(well.x, well.y);
+            if (std::isnan(screen.x) || std::isnan(screen.y)) continue;
+            auto& group = groups[cell(screen.y, camera.viewport.y) * 8 + cell(screen.x, camera.viewport.x)];
+            const double total = group.depth + well.depth;
+            const double fraction = well.depth / total;
+            group.x = group.x * (1 - fraction) + well.x * fraction;
+            group.y = group.y * (1 - fraction) + well.y * fraction;
+            group.depth = total;
+        }
+        for (const auto& group : groups)
+            if (group.depth > 0) distortionWells.push_back(group);
+    }
 
     sf::Vector2f distortPoints(float x, float y, const Camera& camera) const {
 
@@ -44,7 +77,7 @@ private:
         double dxTotal = 0.0;
         double dyTotal = 0.0;
 
-        for (const auto& well : wells) {
+        for (const auto& well : distortionWells) {
 
             const double dx = well.x - worldX;
             const double dy = well.y - worldY;
@@ -77,7 +110,13 @@ public:
           lineVertices(2 * (16 * 119 + 12 * 159)) {}
 
     bool updateGrid(const std::vector<Planet>& planets, const Camera& camera,
-        std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) {
+        std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now(),
+        bool enabled = true) {
+        if (!enabled) {
+            lineVertices.clear();
+            ready = false;
+            return false;
+        }
         bool immediate = !ready || wells.size() != planets.size()
             || camera.x != lastCamera.x || camera.y != lastCamera.y
             || camera.zoom != lastCamera.zoom || camera.viewport != lastCamera.viewport;
@@ -90,22 +129,14 @@ public:
             immediate |= well.mass != body.getMass() || well.blackHole != body.isBlackHole();
         }
 
-        // Reuse full-resolution geometry between motion refreshes. Camera
+        // Reuse geometry between motion refreshes. Camera
         // input and structural changes remain immediate, including while paused.
         constexpr auto refreshInterval = std::chrono::microseconds(33333);
         if (!immediate && (!moved || now - lastRefresh < refreshInterval)) return false;
 
-        // Keep 50-pixel line spacing and 5-pixel samples across the entire viewport.
-        // Include a sample beyond partial cells so the right/bottom edges are covered.
+        // Keep 50-pixel line spacing across the entire viewport.
         const std::size_t columns = (camera.viewport.x + 49) / 50 + 1;
         const std::size_t rows = (camera.viewport.y + 49) / 50 + 1;
-        const std::size_t xSamples = (camera.viewport.x + 4) / 5 + 1;
-        const std::size_t ySamples = (camera.viewport.y + 4) / 5 + 1;
-        verticalLines.resize(columns);
-        for (auto& line : verticalLines) line.resize(ySamples);
-        horizontalLines.resize(rows);
-        for (auto& line : horizontalLines) line.resize(xSamples);
-        lineVertices.resize(2 * (columns * (ySamples - 1) + rows * (xSamples - 1)));
 
         wells.resize(planets.size());
 
@@ -128,11 +159,29 @@ public:
             }
         }
 
+        prepareDistortion(camera);
+        // Bound per-point work as body count and resolution increase. Divisors
+        // of 50 preserve shared grid intersections. Small scenes retain 5 px
+        // samples; even the coarsest mesh covers partial edge cells.
+        for (unsigned spacing : {5u, 10u, 25u, 50u}) {
+            sampleSpacing = spacing;
+            const auto samples = columns * ((camera.viewport.y + spacing - 1) / spacing + 1)
+                + rows * ((camera.viewport.x + spacing - 1) / spacing + 1);
+            if (samples * distortionWells.size() <= 200000) break;
+        }
+        const std::size_t xSamples = (camera.viewport.x + sampleSpacing - 1) / sampleSpacing + 1;
+        const std::size_t ySamples = (camera.viewport.y + sampleSpacing - 1) / sampleSpacing + 1;
+        verticalLines.resize(columns);
+        for (auto& line : verticalLines) line.resize(ySamples);
+        horizontalLines.resize(rows);
+        for (auto& line : horizontalLines) line.resize(xSamples);
+        lineVertices.resize(2 * (columns * (ySamples - 1) + rows * (xSamples - 1)));
+
         for (std::size_t line = 0; line < verticalLines.size(); ++line) {
 
             for (std::size_t point = 0; point < verticalLines[line].size(); ++point) {
                 verticalLines[line][point].position =
-                    distortPoints(line * 50.0f, point * 5.0f, camera);
+                    distortPoints(line * 50.0f, point * float(sampleSpacing), camera);
             }
         }
 
@@ -140,9 +189,9 @@ public:
 
             for (std::size_t point = 0; point < horizontalLines[line].size(); ++point) {
                 horizontalLines[line][point].position =
-                    point % 10 == 0 && line * 10 < ySamples
-                        ? verticalLines[point / 10][line * 10].position
-                                   : distortPoints(point * 5.0f, line * 50.0f, camera);
+                    point % (50 / sampleSpacing) == 0 && line * (50 / sampleSpacing) < ySamples
+                        ? verticalLines[point / (50 / sampleSpacing)][line * (50 / sampleSpacing)].position
+                        : distortPoints(point * float(sampleSpacing), line * 50.0f, camera);
             }
         }
 
@@ -167,6 +216,9 @@ public:
     const std::vector<std::vector<sf::Vertex>>& getVerticalLines() const {
         return verticalLines;
     }
+
+    std::size_t distortionWellCount() const { return distortionWells.size(); }
+    unsigned samplingSpacing() const { return sampleSpacing; }
 
     const std::vector<sf::Vertex>& getLineVertices() const {
         return lineVertices;

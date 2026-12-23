@@ -41,7 +41,8 @@ namespace {
                 session.pendingLaunch() ? "Aiming" : (session.isPaused() ? "Paused" : "Running"), session.speed(),
                 session.elapsedTime() / 86400.0, session.getSystem().getBodies().size());
             contents = row;
-            contents += session.mouseTool == MouseTool::Select ? "Tool: Select (1) | Launch (2)\n" : "Tool: Launch (2) | Select (1)\n";
+            contents += session.mouseTool == MouseTool::Select ? "Tool: Select (1) | Launch (2)" : "Tool: Launch (2) | Select (1)";
+            contents += session.showGrid ? " | Grid: On (G)\n" : " | Grid: Off (G)\n";
             if (session.getSystem().accuracyLimitReached()) {
                 contents += "WARNING: Accuracy limit reached; results may be unreliable.\n";
                 contents += session.getSystem().usesFineSteps()
@@ -180,10 +181,11 @@ struct Renderer::Impl {
     TrailBatch trailBatch;
     BodyMarkerBatch bodyBatch;
     explicit Impl(const sf::Font& font) : statusDisplay(font) {}
-    void drawGrid(sf::RenderWindow& window, const vector<Planet>& bodies, const Camera& camera) {
+    void drawGrid(sf::RenderWindow& window, const vector<Planet>& bodies, const Camera& camera, bool enabled) {
 
         // Update the decorative grid before drawing it.
-        grid.updateGrid(bodies, camera);
+        grid.updateGrid(bodies, camera, std::chrono::steady_clock::now(), enabled);
+        if (!enabled) return;
 
 
         const auto& vertices = grid.getLineVertices();
@@ -335,7 +337,7 @@ struct Renderer::Impl {
         PerformanceSample sample;
         sample.frameMs = frameMs;
         sample.physicsMs = physicsMs;
-        sample.gridMs = measureMilliseconds([&] { drawGrid(window, bodies, camera); });
+        sample.gridMs = measureMilliseconds([&] { drawGrid(window, bodies, camera, session.showGrid); });
         sample.trailsMs = measureMilliseconds([&] {
             drawTrails(window, bodies, session.getTrails(), camera, session.stateRevision());
         });

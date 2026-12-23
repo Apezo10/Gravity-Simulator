@@ -51,6 +51,8 @@ target_link_libraries(simulation_setup PUBLIC simulation)
 
 option(SIM_BUILD_BENCHMARKS "Build reproducible physics and forecast scaling benchmarks" OFF)
 if(SIM_BUILD_BENCHMARKS)
+    add_executable(grid_scaling_benchmark experiments/grid_scaling.cpp)
+    target_link_libraries(grid_scaling_benchmark PRIVATE simulation SFML::Graphics)
     add_executable(physics_scaling_benchmark experiments/physics_scaling.cpp)
     target_link_libraries(physics_scaling_benchmark PRIVATE simulation Threads::Threads)
     target_compile_definitions(physics_scaling_benchmark PRIVATE
@@ -71,6 +73,7 @@ add_dependencies(vectors runtime_assets)
 if(SIM_BUILD_BENCHMARKS)
     # Building only the benchmark target must also stage MinGW runtime DLLs.
     add_dependencies(physics_scaling_benchmark runtime_assets)
+    add_dependencies(grid_scaling_benchmark runtime_assets)
 endif()
 
 install(TARGETS vectors RUNTIME DESTINATION . COMPONENT Runtime)
@@ -106,6 +109,8 @@ if(BUILD_TESTING)
     add_test(NAME orbit_trail COMMAND orbit_trail_tests)
     set_tests_properties(orbit_trail PROPERTIES TIMEOUT 15)
     if(SIM_BUILD_BENCHMARKS)
+        add_test(NAME grid_scaling_smoke COMMAND grid_scaling_benchmark --smoke)
+        set_tests_properties(grid_scaling_smoke PROPERTIES TIMEOUT 15)
         # Functional smoke check only: CI machines do not enforce speed thresholds.
         add_test(NAME physics_scaling_smoke COMMAND physics_scaling_benchmark
             --counts 8 --steps 2 --runs 1 --days 1)

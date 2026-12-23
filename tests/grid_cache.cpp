@@ -35,8 +35,69 @@ sf::Vector2f originalPoint(float x, float y, const std::vector<Planet>& bodies,
     return camera.toScreen(world.x + dxTotal, world.y + dyTotal);
 }
 
+void checkAdaptiveGrid() {
+    Grid grid;
+    Camera camera;
+    auto now = std::chrono::steady_clock::time_point{};
+    // Co-located clusters have an exact depth-weighted representation. Include
+    // off-screen clusters to catch accidentally discarded distant influences.
+    std::vector<Planet> clusters;
+    for (double x : {-2e12, 2e12})
+        for (double y : {-2e12, 2e12})
+            for (int i = 0; i < 25; ++i)
+                clusters.emplace_back(x, y, 0, 0, 1, 1e22);
+    grid.updateGrid(clusters, camera, now);
+    require(grid.distortionWellCount() == 4, "Spatial clusters were lost or not combined");
+    for (std::size_t line = 0; line < grid.getVerticalLines().size(); ++line) {
+        const auto& points = grid.getVerticalLines()[line];
+        for (std::size_t point = 0; point < points.size(); ++point) {
+            const auto expected = originalPoint(line * 50.f, point * float(grid.samplingSpacing()), clusters, camera);
+            const auto actual = points[point].position;
+            require(std::hypot(actual.x - expected.x, actual.y - expected.y) < 0.001,
+                "Depth-weighted clusters changed an exactly representable field");
+        }
+    }
+
+    std::vector<Planet> population;
+    for (int i = 0; i < 10000; ++i)
+        population.emplace_back((i % 100 - 50) * 5e10, (i / 100 - 50) * 5e10,
+            1, 0, 1000, i % 2 ? 1e12 : 1e26);
+    camera.resize({1920, 1080});
+    require(grid.updateGrid(population, camera, now), "Large scene did not refresh immediately");
+    require(grid.distortionWellCount() <= 64 && grid.samplingSpacing() > 5,
+        "Large scene did not bound wells and adapt sampling");
+    std::size_t samples = 0;
+    for (const auto* lines : {&grid.getVerticalLines(), &grid.getHorizontalLines()})
+        for (const auto& line : *lines) samples += line.size();
+    require(samples * grid.distortionWellCount() <= 200000,
+        "1080p large scene exceeded the distortion work budget");
+    require(!grid.updateGrid(population, camera, now), "Unchanged aggregate rebuilt every frame");
+    population[0].advancePosition(1800);
+    require(!grid.updateGrid(population, camera, now), "Aggregate motion bypassed refresh throttle");
+    now += std::chrono::milliseconds(34);
+    require(grid.updateGrid(population, camera, now), "Aggregate retained stale positions");
+    for (int frame = 0; frame < 4; ++frame) {
+        camera.x += 1e10;
+        camera.zoom *= 1.25;
+        require(grid.updateGrid(population, camera, now), "Camera change left a stale aggregate");
+        for (const auto& vertex : grid.getLineVertices())
+            require(std::isfinite(vertex.position.x) && std::isfinite(vertex.position.y),
+                "Aggregate generated nonfinite grid coordinates");
+    }
+    require(!grid.updateGrid(population, camera, now, false) && grid.getLineVertices().empty(),
+        "Hidden grid retained drawable geometry");
+    camera.x += 1e10;
+    population.clear();
+    population.emplace_back(camera.x, 0, 0, 0, 1, 1e30);
+    require(!grid.updateGrid(population, camera, now, false), "Hidden grid performed a rebuild");
+    require(grid.updateGrid(population, camera, now) && grid.distortionWellCount() == 1 &&
+        grid.samplingSpacing() == 5, "Re-enabled grid retained stale groups or coarse detail");
+    require(!grid.getLineVertices().empty(), "Re-enabled grid stayed invisible");
+}
+
 int main() {
     try {
+        checkAdaptiveGrid();
         Grid grid;
         Camera camera;
         auto now = std::chrono::steady_clock::time_point{};

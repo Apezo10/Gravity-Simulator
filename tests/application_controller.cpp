@@ -193,6 +193,13 @@ void checkWorkerAndModalRouting() {
     Fixture fixture;
     fixture.physics.advance(fixture.session, 20000);
     require(fixture.physics.busy(), "Fixture did not start physics");
+    const auto gridRevision = fixture.session.stateRevision();
+    const auto gridEffects = fixture.key(Key::G);
+    require(!fixture.session.showGrid && fixture.session.stateRevision() == gridRevision &&
+        fixture.physics.busy() && !gridEffects.resetFrameTime,
+        "Grid toggle changed physics or cancelled useful work");
+    fixture.key(Key::G);
+    require(fixture.session.showGrid, "Grid shortcut did not restore the grid");
     fixture.key(Key::F1);
     fixture.event(sf::Event::MouseButtonPressed{Button::Left, {}});
     require(fixture.physics.busy() && fixture.session.selectedBody() == 0,

@@ -242,6 +242,7 @@ public:
     bool showPerformance = false;
     bool showAccuracy = false;
     bool showHelp = false;
+    bool showGrid = true;
     std::string fileStatus;
 
     const PlanetSystem& getSystem() const { return system; }

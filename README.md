@@ -104,6 +104,15 @@ mode is kept across reset/load as a session preference, not stored in snapshots.
 
 ## Experiment controls
 
+Press **G** to hide/show the decorative gravity grid. Hiding it skips grid
+preparation and drawing; visibility survives reset/load as a session preference.
+Small scenes retain the original per-body distortion. Above 64 bodies, the grid
+groups visual influences into at most 64 depth-weighted spatial cells, including
+off-screen bodies. Sampling adapts from 5 to 50 pixels with scene complexity and
+window size, while grid lines remain 50 pixels apart. This visual approximation
+does not change gravity, collisions, trails, or forecasts. Camera changes refresh
+the grid immediately; body motion refreshes at most 30 times per second.
+
 The bottom toolbar provides Select, Launch, Pause/Resume, Step, Edit, Save, Load,
 Reset, Fit, and forecast controls. The active mouse tool is highlighted and named in the
 status panel. Buttons wrap into rows as the window narrows; keyboard shortcuts

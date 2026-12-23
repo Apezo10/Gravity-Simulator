@@ -73,6 +73,7 @@ void checkOwnershipAndNoOps() {
     session.cancelLaunch(); // Camera/tool changes often cancel an absent draft.
     require(session.stateRevision() == revision, "No-op control invalidated useful work");
     session.following = true;
+    session.showGrid = false;
     session.showHelp = session.showPerformance = session.showAccuracy = true;
     session.previewSettings.enabled = false;
     session.previewSettings.selectedOnly = true;
@@ -87,7 +88,7 @@ void checkOwnershipAndNoOps() {
     require(session.acceptAdvance(std::move(moved)) && session.elapsedTime() == 1800,
         "Current batch failed to commit");
     require(!session.acceptAdvance(std::move(moved)), "Consumed batch was accepted twice");
-    require(session.following && session.showHelp && session.showPerformance && session.showAccuracy &&
+    require(session.following && !session.showGrid && session.showHelp && session.showPerformance && session.showAccuracy &&
         session.fileStatus == "Keep this message", "Commit overwrote presentation preferences");
     require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1,
         "Physics commit overwrote forecast preferences");
@@ -181,11 +182,14 @@ void checkPreviewPreferences() {
     require(session.wantsPreview(), "Aiming did not preview the draft in selected-only mode");
     session.previewSettings.enabled = false;
     require(!session.wantsPreview(), "Disabling forecasts did not suppress aiming work");
+    session.showGrid = false;
     session.previewSettings.cycleHorizon();
     session.reset();
+    require(!session.showGrid, "Reset overwrote grid visibility");
     require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1,
         "Reset overwrote forecast preferences");
     session.restore(initialSystem().getBodies(), 0, 4, 1e12, 1000);
+    require(!session.showGrid, "Loading overwrote grid visibility");
     require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1 &&
         !session.wantsPreview(), "Loading overwrote forecast preferences or restarted disabled previews");
 }

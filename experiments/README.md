@@ -1,5 +1,28 @@
 # Physics scaling benchmark
 
+## Grid preparation benchmark
+
+With `SIM_BUILD_BENCHMARKS=ON`, build `grid_scaling_benchmark` and run
+`./build/release/grid_scaling_benchmark.exe` on Windows (omit `.exe` elsewhere).
+It emits CSV for 100, 1000, 3000, and 10000 bodies at 800x600 and 1920x1080.
+Each case uses low-mass bodies on a deterministic lattice with 5e10 m spacing,
+one untimed warmup, and five camera pans, reporting median rebuild time.
+The measurement includes field aggregation and mesh preparation, excluding drawing,
+physics, window creation, and initial allocation. It also reports the number of
+distortion groups and sampling spacing. Use Release with sanitizers off for timings.
+`--smoke` checks both viewport sizes with 100 bodies and one measured pan. CI runs
+this functional check without machine-dependent timing thresholds.
+
+The decorative grid retains per-body distortion for up to 64 bodies. Larger scenes
+combine influences in an 8x8 screen-space partition, with separate edge cells for
+off-screen influences. Centers are weighted by visual depth rather than mass;
+depths are summed. This bounds each point's scan to 64 groups while preserving
+distant contributions. Samples use 5, 10, 25, or 50 pixel spacing, targeting at most
+200000 well evaluations per rebuild; very large viewports can exceed that target
+at the coarsest spacing. Grouping and coarser sampling approximate the decorative
+field only. Existing small-scene appearance checks and clustered reference checks
+guard the exact cases; large-scene tests verify finite geometry and bounded work.
+
 `physics_scaling_benchmark` measures the existing exact solver and background
 forecast worker without opening a window. Build it with `SIM_BUILD_BENCHMARKS=ON`;
 it links the simulation and threading libraries and does not use SFML rendering.
