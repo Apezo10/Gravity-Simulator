@@ -6,6 +6,7 @@
 #include <iostream>
 #include "runtime_assets.hpp"
 #include <string_view>
+#include "user_data.hpp"
 
 using namespace std;
 
@@ -25,6 +26,29 @@ namespace {
 }
 
 int main(int argc, char** argv) {
+    bool portable = false, checkAssets = false, printSaveDirectory = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view option(argv[i]);
+        if (option == "--portable") portable = true;
+        else if (option == "--check-assets") checkAssets = true;
+        else if (option == "--save-directory") printSaveDirectory = true;
+        else {
+            cerr << "Usage: " << argv[0] << " [--portable] [--check-assets] [--save-directory]\n";
+            return 1;
+        }
+    }
+    std::filesystem::path saveRoot;
+    try {
+        if (!checkAssets || printSaveDirectory) {
+            const auto executable = executableDirectory();
+            saveRoot = saveDataDirectory(executable, portable,
+                std::filesystem::is_regular_file(executable / "portable.txt"));
+        }
+        if (printSaveDirectory) { cout << (saveRoot / "saves").u8string() << '\n'; return 0; }
+    } catch (const std::exception& error) {
+        cerr << "Could not locate saves: " << error.what() << '\n';
+        return 1;
+    }
     PlanetSystem initialSystem;
     Camera camera;
 
@@ -42,7 +66,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     // Packaging smoke check: load the real asset without opening a window.
-    if (argc == 2 && std::string_view(argv[1]) == "--check-assets") return 0;
+    if (checkAssets) return 0;
 
     sf::RenderWindow window(sf::VideoMode({800, 600}), "Gravity Sim");
     window.setVerticalSyncEnabled(true);
@@ -89,8 +113,8 @@ int main(int argc, char** argv) {
                 bool loaded = false;
                 switch (*effects.modal) {
                     case ApplicationCommand::Edit: showBodyEditor(window, font, session); break;
-                    case ApplicationCommand::Save: loaded = showSaveMenu(window, font, session, true); break;
-                    case ApplicationCommand::Load: loaded = showSaveMenu(window, font, session, false); break;
+                    case ApplicationCommand::Save: loaded = showSaveMenu(window, font, session, true, saveRoot); break;
+                    case ApplicationCommand::Load: loaded = showSaveMenu(window, font, session, false, saveRoot); break;
                     default: break;
                 }
                 if (!window.isOpen()) break;

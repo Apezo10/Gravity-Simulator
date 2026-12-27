@@ -9,7 +9,7 @@ CMake downloads SFML and nlohmann/json on the first configure.
 
 The build places `assets/tuffy.ttf` beside the executable. Assets are resolved
 relative to the executable, so launching from a different working directory works.
-Saves still use the working directory as described below.
+Saves use a stable user-data directory as described below.
 
 To create a portable distribution after building:
 
@@ -208,11 +208,21 @@ starting bodies. Save the edited experiment to make it a reusable starting point
   running/paused state. Loading fits the camera and pauses; Space continues.
   The loaded bodies become the new **R** reset point. Opening a menu cancels an
   asteroid still being aimed.
-- Named snapshots live in `saves/slot-<name>.json` under the working directory.
+- Named snapshots live in `saves/slot-<name>.json` under the application data directory.
   An existing `simulation.json` appears as **Legacy quick-save** in the menu.
   Saving that entry creates a named copy and leaves the legacy file intact.
 - Failed saves/loads stay in the menu with an error. A failed load leaves the
   current scene intact; a failed save does not replace the previous snapshot.
+
+The default data directory is `%LOCALAPPDATA%/GravitySim` on Windows,
+`~/Library/Application Support/GravitySim` on macOS, and
+`$XDG_DATA_HOME/GravitySim` (or `~/.local/share/GravitySim`) on Linux. The menu
+shows the save folder; `vectors --save-directory` prints its full path without
+opening a window. Launching from a shortcut or another directory uses the same saves.
+For portable use, pass `--portable` or create an empty `portable.txt` beside the
+executable: saves then live beside that executable. The folder must be writable.
+Existing working-directory saves are left intact. Copy your old `saves` folder
+and optional `simulation.json` into the chosen data directory to migrate them.
 
 Snapshots preserve full double precision for positions, velocities, mass, and
 radius, plus body names, colors, black hole flags, elapsed time, simulation speed,

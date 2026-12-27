@@ -1,5 +1,6 @@
 #pragma once
 #include "simulation_save.hpp"
+#include "user_data.hpp"
 #include <algorithm>
 #include <stdexcept>
 
@@ -12,7 +13,8 @@ struct SaveSlot {
 class SaveSlots {
     std::filesystem::path root;
 public:
-    explicit SaveSlots(std::filesystem::path directory = ".") : root(std::move(directory)) {}
+    explicit SaveSlots(std::filesystem::path directory = userDataDirectory()) : root(std::move(directory)) {}
+    std::filesystem::path directory() const { return root / "saves"; }
 
     static bool validName(const std::string& name) {
         if (name.empty() || name.size() > 32 || name.front() == ' ' || name.back() == ' ')

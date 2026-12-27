@@ -24,8 +24,8 @@ void resize(sf::RenderWindow& window) {
 }
 
 bool showSaveMenu(sf::RenderWindow& window, const sf::Font& font,
-    SimulationSession& session, bool saving) {
-    SaveSlots storage;
+    SimulationSession& session, bool saving, const std::filesystem::path& saveRoot) {
+    SaveSlots storage(saveRoot);
     std::string error, name;
     auto slots = storage.list(error);
     std::size_t selected = 0;
@@ -110,6 +110,9 @@ bool showSaveMenu(sf::RenderWindow& window, const sf::Font& font,
         window.clear(sf::Color(12, 18, 29));
         cache.label(window, font, saving ? "Save experiment" : "Load experiment", {40, 25}, 32);
         cache.label(window, font, "Simulation is held while this menu is open.", {40, 72}, 17);
+        auto location = storage.directory().u8string();
+        if (location.size() > 100) location = location.substr(0, 47) + "..." + location.substr(location.size() - 50);
+        cache.label(window, font, "Folder: " + location, {40, 96}, 12);
         if (saving) {
             cache.button(window, font, nameRect, name.empty() ? "Type an experiment name..." : name + " |", true);
             cache.label(window, font, "Name: letters, numbers, spaces, - or _ (32 characters max)", {40, 171}, 15);
