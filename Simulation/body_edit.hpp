@@ -1,5 +1,6 @@
 #pragma once
 #include "simulation_session.hpp"
+#include "text_input.hpp"
 #include <array>
 #include <iomanip>
 #include <limits>
@@ -24,16 +25,7 @@ struct BodyEdit {
     void select(std::size_t field) { activeField = field % fields.size(); replaceField = true; }
 
     void type(char32_t character) {
-        auto& field = fields[activeField];
-        if (character == 8) {
-            if (replaceField) field.clear();
-            else if (!field.empty()) field.pop_back();
-        } else if (character >= 32 && character < 127) {
-            if (replaceField) field.clear();
-            if (field.size() < 48) field += static_cast<char>(character);
-        } else return;
-        replaceField = false;
-        error.clear();
+        if (editAsciiText(fields[activeField], replaceField, character, 48)) error.clear();
     }
 
     bool apply(SimulationSession& session) {

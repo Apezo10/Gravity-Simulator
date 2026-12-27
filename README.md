@@ -268,6 +268,13 @@ in `SessionPreferences preferences`; worker requests copy integration state only
 Session mutations are implemented in `simulation_session.cpp`, with shared
 integration templates and small read-only accessors kept in the header.
 
+Setup, save/load and body-edit dialogs share `runDialog` for event pumping,
+window close, letterboxed resize and presentation. Their controllers receive SFML
+events and mapped pointer positions without owning a window. `dialog_controls`
+tests the actual controllers, including setup orbits/edits, invalid body edits,
+cancel/apply, overwrite confirmation and paginated loading. All text fields use
+the same bounded ASCII editing helper.
+
 Keyboard shortcuts and toolbar actions dispatch shared application commands through
 `ApplicationController`. It handles scene input, panel hit testing, and physics
 cancellation, returning window, dialog, and timing effects to the main loop.
