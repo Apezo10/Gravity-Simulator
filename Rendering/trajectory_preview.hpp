@@ -70,6 +70,9 @@ public:
     }
 
     bool accuracyLimitReached() const { return forecast.accuracyLimitReached(); }
+    double completionFraction() const {
+        return targetSteps > 0 ? static_cast<double>(completedSteps) / targetSteps : 1.0;
+    }
     std::size_t sampleCount() const { return completedSteps / sampleEvery; }
 
     bool hasSamples() const {

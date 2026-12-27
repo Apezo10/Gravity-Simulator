@@ -26,6 +26,7 @@ class AsyncTrajectoryPreview {
         std::vector<PathSamples> paths;
         bool complete = false;
         bool accuracyLimited = false;
+        double progress = 0;
         std::string error;
     };
 
@@ -38,6 +39,7 @@ class AsyncTrajectoryPreview {
     std::vector<std::unique_ptr<Result>> published;
     bool complete = true;
     bool accuracyLimited = false;
+    double progress = 0;
     std::string failure;
     // Declared last so all worker state exists before the thread starts.
     std::thread worker;
@@ -66,12 +68,15 @@ class AsyncTrajectoryPreview {
                 preview.begin(request->system, cancellation, request->days, request->trackedBody);
                 std::size_t samples = 0;
                 bool warned = false;
+                double previousProgress = -1;
                 while (!preview.isComplete()) {
                     cancellation.check();
                     preview.advance(std::chrono::milliseconds(8), TrajectoryPreview::steps, cancellation);
                     const auto nextSamples = preview.sampleCount();
                     const bool limited = preview.accuracyLimitReached();
-                    if (nextSamples == samples && limited == warned && !preview.isComplete()) continue;
+                    const double nextProgress = preview.completionFraction();
+                    if (nextProgress == previousProgress && limited == warned && !preview.isComplete()) continue;
+                    previousProgress = nextProgress;
                     warned = limited;
                     auto result = std::make_unique<Result>();
                     result->paths.reserve(request->trackedBody ? 1 : preview.paths.size());
@@ -83,6 +88,7 @@ class AsyncTrajectoryPreview {
                     }
                     result->complete = preview.isComplete();
                     result->accuracyLimited = limited;
+                    result->progress = nextProgress;
                     cancellation.check();
                     publish(request, std::move(result));
                     samples = nextSamples;
@@ -126,6 +132,7 @@ public:
         }
         complete = true;
         accuracyLimited = false;
+        progress = 0;
         failure.clear();
         paths.clear();
     }
@@ -135,6 +142,7 @@ public:
         cancel();
         paths.resize(system.getBodies().size());
         complete = paths.empty();
+        if (complete) progress = 1;
         if (complete) return;
         auto request = std::make_shared<Request>(system, horizonDays, trackedBody);
         {
@@ -155,21 +163,25 @@ public:
             results.swap(published);
         }
         if (results.empty()) return false;
+        bool geometryChanged = false;
         // Append outside the shared lock. Already-visible samples stay in place
         // and are never copied back through the worker mailbox.
         for (auto& result : results) {
             for (auto& chunk : result->paths) {
+                geometryChanged = geometryChanged || !chunk.points.empty();
                 auto& path = paths[chunk.index];
                 path.insert(path.end(), chunk.points.begin(), chunk.points.end());
             }
             complete = result->complete;
             accuracyLimited = result->accuracyLimited;
+            progress = result->progress;
             failure = std::move(result->error);
         }
-        return true;
+        return geometryChanged;
     }
 
     bool isComplete() const { return complete; }
+    double completionFraction() const { return progress; }
     bool accuracyLimitReached() const { return accuracyLimited; }
     const std::string& error() const { return failure; }
     bool hasSamples() const {

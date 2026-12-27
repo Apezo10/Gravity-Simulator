@@ -7,6 +7,7 @@
 #include "trail_batch.hpp"
 #include "preview_batch.hpp"
 #include "async_accuracy.hpp"
+#include "simulation_throughput.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -35,12 +36,16 @@ namespace {
         bool contains(sf::Vector2f point) const { return background.getGlobalBounds().contains(point); }
 
         void draw(sf::RenderWindow& window, const SimulationSession& session,
-            const PerformanceStats& performance, const string& previewError, bool previewLimited) {
+            const PerformanceStats& performance, const string& previewError, bool previewLimited,
+            double achievedDaysPerSecond, bool physicsBusy, double forecastProgress, bool forecastComplete) {
             char row[320];
             snprintf(row, sizeof(row), "%s | %.2gx | Day %.2f | %zu bodies\n",
                 session.pendingLaunch() ? "Aiming" : (session.isPaused() ? "Paused" : "Running"), session.speed(),
                 session.elapsedTime() / 86400.0, session.getSystem().getBodies().size());
             contents = row;
+            snprintf(row, sizeof(row), "Achieved: %.3f days/s | Physics: %s\n", achievedDaysPerSecond,
+                physicsBusy ? "working" : (session.isPaused() || session.pendingLaunch() ? "held" : "idle"));
+            contents += row;
             contents += session.mouseTool == MouseTool::Select ? "Tool: Select (1) | Launch (2)" : "Tool: Launch (2) | Select (1)";
             contents += session.showGrid ? " | Grid: On (G)\n" : " | Grid: Off (G)\n";
             contents += session.getSystem().usesApproximateGravity()
@@ -128,6 +133,9 @@ namespace {
                 if (!session.previewSettings.enabled) contents += "Forecast: off (T)\n";
                 else if (!session.wantsPreview()) contents += "Forecast: select a body, or choose Paths: All (B)\n";
                 else {
+                    snprintf(row, sizeof(row), "Forecast: %.0f%% (%s)\n", forecastProgress * 100,
+                        !previewError.empty() ? "failed" : (forecastComplete ? "complete" : "working"));
+                    contents += row;
                     contents += "Dotted forecast: up to " + std::to_string(session.previewSettings.days()) + " days (H) | ";
                     contents += session.pendingLaunch() ? "launch path\n" :
                         (session.previewSettings.selectedOnly ? "selected body (B)\n" : "all bodies (B)\n");
@@ -167,6 +175,7 @@ struct Renderer::Impl {
     Grid grid;
     StatusDisplay statusDisplay;
     PerformanceStats performance;
+    SimulationThroughput throughput;
     BodyMarkers markers;
     AsyncTrajectoryPreview preview;
     vector<Planet> previewBodies;
@@ -339,7 +348,7 @@ struct Renderer::Impl {
     }
 
     void draw(sf::RenderWindow& window, const SimulationSession& session, const Camera& camera,
-        double frameMs, double physicsMs) {
+        double frameMs, double physicsMs, bool physicsBusy) {
         const auto renderStart = std::chrono::steady_clock::now();
         const auto& bodies = session.getSystem().getBodies();
         PerformanceSample sample;
@@ -353,7 +362,10 @@ struct Renderer::Impl {
         drawBodies(window, bodies, camera);
         drawSelection(window, session, camera);
         drawLaunch(window, session, camera);
-        statusDisplay.draw(window, session, performance, preview.error(), preview.accuracyLimitReached());
+        throughput.observe(frameMs, session.elapsedTime(), session.accuracyInterval(),
+            !session.isPaused() && !session.pendingLaunch());
+        statusDisplay.draw(window, session, performance, preview.error(), preview.accuracyLimitReached(),
+            throughput.daysPerSecond, physicsBusy, preview.completionFraction(), preview.isComplete());
         // Include markers and HUD (including accuracy calculations), which
         // are absent from the component timers. Presentation and frame-cap
         // waiting happen in main, outside this render-submission measurement.
@@ -366,8 +378,8 @@ Renderer::Renderer(const sf::Font& font) : impl(std::make_unique<Impl>(font)) {}
 Renderer::~Renderer() = default;
 bool Renderer::hudContains(sf::Vector2f point) const { return impl->statusDisplay.contains(point); }
 void Renderer::draw(sf::RenderWindow& window, const SimulationSession& session, const Camera& camera,
-    double frameMs, double physicsMs) {
-    impl->draw(window, session, camera, frameMs, physicsMs);
+    double frameMs, double physicsMs, bool physicsBusy) {
+    impl->draw(window, session, camera, frameMs, physicsMs, physicsBusy);
 }
 
 optional<size_t> Renderer::pickBody(sf::Vector2f mouse, const vector<Planet>& bodies,

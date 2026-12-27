@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
         window.clear();
 
         followSelectedBody(session, camera);
-        renderer.draw(window, session, camera, frameMs, physicsMs);
+        renderer.draw(window, session, camera, frameMs, physicsMs, physics.busy());
         toolbar.draw(window, font, session, session.isPaused() && physics.busy());
         window.display();
     }

@@ -13,15 +13,19 @@ bool finish(AsyncTrajectoryPreview& preview) {
     bool received = false;
     const auto deadline = Clock::now() + 3s;
     while (!preview.isComplete() && Clock::now() < deadline) {
+        const double previousProgress = preview.completionFraction();
         std::vector<std::size_t> sizes;
         for (const auto& path : preview.paths) sizes.push_back(path.size());
         received = preview.advance() || received;
+        require(preview.completionFraction() >= previousProgress && preview.completionFraction() <= 1,
+            "Forecast progress regressed or exceeded 100 percent");
         for (std::size_t i = 0; i < sizes.size(); ++i)
             require(preview.paths[i].size() >= sizes[i], "Incremental publication replaced already-visible samples");
         std::this_thread::sleep_for(1ms);
     }
     require(preview.isComplete(), "Worker did not finish or cancel obsolete work promptly");
     require(preview.error().empty(), "Forecast worker reported an error");
+    require(preview.completionFraction() == 1, "Completed forecast did not report 100 percent");
     return received;
 }
 
@@ -100,6 +104,7 @@ int main() {
         finish(diagnostics);
         require(!diagnostics.accuracyLimitReached(), "Forecast ignored fine integration setting");
         diagnostics.cancel();
+        require(diagnostics.completionFraction() == 0, "Cancellation retained forecast progress");
         require(!diagnostics.accuracyLimitReached(), "Cancelled forecast retained warning");
 
         // Cancellation must be observed inside a pair scan, not only between

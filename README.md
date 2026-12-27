@@ -150,6 +150,13 @@ Reset, Fit, and forecast controls. The active mouse tool is highlighted and name
 status panel. Buttons wrap into rows as the window narrows; keyboard shortcuts
 remain available when the window is too small for the toolbar.
 
+The status panel distinguishes requested playback speed from **Achieved days/s**,
+measured from accepted simulation states over at least half a second of wall time.
+Waiting frames count toward that rate; pause, aiming, and changes to the
+conservation interval restart the measurement. **Physics: working/idle/held**
+shows worker activity. Forecasts report completed integration progress from 0 to
+100 percent and working/complete/failed status; replacements restart progress.
+
 - **Select (1)** is the default tool. Click a body to inspect it; click empty
   space to deselect. Choose **Launch (2)**, then left-drag in the scene to aim
   and release to launch an asteroid. Shift-click selects in either tool.
