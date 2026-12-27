@@ -126,6 +126,16 @@ mode is kept across reset/load as a session preference, not stored in snapshots.
 
 ## Experiment controls
 
+Custom setup accepts optional unit suffixes: `m`, `km`, `AU` for positions and
+radius; `m/s`, `km/s` for velocities; `kg` for mass. Unsuffixed values use SI.
+Choose **Body list (L)** to browse bodies with Up/Down, edit with Enter, or remove
+with Delete. **New orbit** drafts an Earth-like body 1 AU from the selected
+primary. Adjust its position, radius and mass, then press **O** to recalculate
+counterclockwise circular velocity before adding it. The calculation includes
+the primary's motion and both masses; other bodies may perturb this two-body
+approximation. Edits replace the selected body only after all fields validate.
+**Clear draft** cancels an edit without changing the body.
+
 Press **G** to hide/show the decorative gravity grid. Hiding it skips grid
 preparation and drawing; visibility survives reset/load as a session preference.
 Small scenes retain the original per-body distortion. Above 64 bodies, the grid

@@ -1,5 +1,5 @@
 #include "setup_menu.hpp"
-#include "custom_setup.hpp"
+#include "experiment_setup.hpp"
 #include "menu_cache.hpp"
 #include <algorithm>
 
@@ -26,13 +26,16 @@ const sf::FloatRect backRect({40.f, 475.f}, {135.f, 44.f});
 const sf::FloatRect undoRect({190.f, 475.f}, {170.f, 44.f});
 const sf::FloatRect addRect({375.f, 475.f}, {165.f, 44.f});
 const sf::FloatRect startRect({555.f, 475.f}, {205.f, 44.f});
+const sf::FloatRect listRect({570.f, 70.f}, {190.f, 35.f});
+const sf::FloatRect orbitRect({375.f, 475.f}, {165.f, 44.f});
 }
 
 bool showSetupMenu(sf::RenderWindow& window, const sf::Font& font, PlanetSystem& system) {
     const auto& presets = stellarPresets();
-    CustomSetup draft;
+    ExperimentSetup draft;
     MenuCache cache;
     bool custom = false;
+    bool reviewing = false;
     std::size_t selected = 0;
     bool replaceField = true;
     resizeMenu(window);
@@ -55,6 +58,20 @@ bool showSetupMenu(sf::RenderWindow& window, const sf::Font& font, PlanetSystem&
             if (event->is<sf::Event::Resized>()) resizeMenu(window);
             if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
                 if (custom) {
+                    if (key->code == sf::Keyboard::Key::L) reviewing = !reviewing;
+                    if (reviewing) {
+                        if (key->code == sf::Keyboard::Key::Escape) reviewing = false;
+                        if (!draft.bodies.empty()) {
+                            if (key->code == sf::Keyboard::Key::Down)
+                                draft.selected = (draft.selected + 1) % draft.bodies.size();
+                            if (key->code == sf::Keyboard::Key::Up)
+                                draft.selected = (draft.selected + draft.bodies.size() - 1) % draft.bodies.size();
+                            if (key->code == sf::Keyboard::Key::Delete) draft.removeSelected();
+                            if (key->code == sf::Keyboard::Key::Enter && draft.editSelected()) reviewing = false;
+                        }
+                        continue;
+                    }
+                    if (key->code == sf::Keyboard::Key::O) draft.orbitDraft();
                     if (key->code == sf::Keyboard::Key::Escape) custom = false;
                     if (key->code == sf::Keyboard::Key::Tab) {
                         draft.activeField = (draft.activeField + (key->shift ? 5 : 1)) % 6;
@@ -76,8 +93,9 @@ bool showSetupMenu(sf::RenderWindow& window, const sf::Font& font, PlanetSystem&
                     if (key->code == sf::Keyboard::Key::Enter && choose()) return true;
                 }
             }
-            if (custom) {
+            if (custom && !reviewing) {
                 if (const auto* text = event->getIf<sf::Event::TextEntered>()) {
+                    if (text->unicode == 'l' || text->unicode == 'L' || text->unicode == 'o' || text->unicode == 'O') continue;
                     auto& field = draft.fields[draft.activeField];
                     if (text->unicode == 8) {
                         if (replaceField) field.clear();
@@ -104,6 +122,17 @@ bool showSetupMenu(sf::RenderWindow& window, const sf::Font& font, PlanetSystem&
                         }
                     }
                 } else {
+                    if (listRect.contains(point)) { reviewing = !reviewing; continue; }
+                    if (reviewing) {
+                        const auto start = draft.selected / 5 * 5;
+                        for (std::size_t i = start; i < std::min(start + 5, draft.bodies.size()); ++i)
+                            if (presetRect(i - start).contains(point)) draft.selected = i;
+                        if (backRect.contains(point)) reviewing = false;
+                        if (undoRect.contains(point)) draft.removeSelected();
+                        if (orbitRect.contains(point) && draft.orbitDraft(true)) reviewing = false;
+                        if (startRect.contains(point) && draft.editSelected()) reviewing = false;
+                        continue;
+                    }
                     for (std::size_t i = 0; i < 6; ++i) {
                         if (fieldRect(i).contains(point)) {
                             draft.activeField = i;
@@ -111,10 +140,7 @@ bool showSetupMenu(sf::RenderWindow& window, const sf::Font& font, PlanetSystem&
                         }
                     }
                     if (backRect.contains(point)) custom = false;
-                    if (undoRect.contains(point) && !draft.bodies.empty()) {
-                        draft.bodies.pop_back();
-                        draft.error.clear();
-                    }
+                    if (undoRect.contains(point)) draft.clearDraft();
                     if (addRect.contains(point)) {
                         draft.addBody();
                         replaceField = true;
@@ -140,7 +166,27 @@ bool showSetupMenu(sf::RenderWindow& window, const sf::Font& font, PlanetSystem&
         } else {
             cache.label(window, font, "Custom system  |  " + std::to_string(draft.bodies.size()) + " bodies added",
                   {40.f, 76.f}, 23);
-            cache.label(window, font, "SI units. Example: 1.5e11. Click or Tab to replace a field.", {40.f, 110.f}, 16);
+            cache.button(window, font, listRect, reviewing ? "Fields (L)" : "Body list (L)");
+            if (reviewing) {
+                cache.label(window, font, "Up/Down: browse | Enter: edit | Delete: remove | Esc: fields", {40, 110}, 16);
+                const auto start = draft.selected / 5 * 5;
+                if (draft.bodies.empty()) cache.label(window, font, "Add a primary body in Fields first.", {40, 160});
+                for (std::size_t i = start; i < std::min(start + 5, draft.bodies.size()); ++i) {
+                    const auto& body = draft.bodies[i];
+                    cache.button(window, font, presetRect(i - start), std::to_string(i + 1) + ". " +
+                        body.getName() + " | " + ExperimentSetup::format(body.getMass()) + " kg", draft.selected == i);
+                }
+                cache.label(window, font, draft.error, {40, 437}, 15, sf::Color(255, 160, 145));
+                cache.button(window, font, backRect, "Fields");
+                cache.button(window, font, undoRect, "Remove selected");
+                cache.button(window, font, orbitRect, "New orbit");
+                cache.button(window, font, startRect, "Edit selected");
+                cache.label(window, font, "New orbit drafts an Earth-like body 1 AU from the selected primary.", {40, 536}, 15);
+                cache.label(window, font, "Approximate two-body orbit; other bodies can perturb it.", {40, 562}, 15);
+                window.display();
+                continue;
+            }
+            cache.label(window, font, "Units: m / km / AU, m/s / km/s, kg. No suffix = SI.", {40.f, 110.f}, 16);
             const char* names[] = {"X position (m)", "Y position (m)", "X velocity (m/s)",
                                    "Y velocity (m/s)", "Radius (m)", "Mass (kg)"};
             for (std::size_t i = 0; i < 6; ++i) {
@@ -152,11 +198,11 @@ bool showSetupMenu(sf::RenderWindow& window, const sf::Font& font, PlanetSystem&
             }
             cache.label(window, font, draft.error, {40.f, 437.f}, 15, sf::Color(255, 160, 145));
             cache.button(window, font, backRect, "Back");
-            cache.button(window, font, undoRect, "Remove last");
-            cache.button(window, font, addRect, "Add body");
+            cache.button(window, font, undoRect, "Clear draft");
+            cache.button(window, font, addRect, draft.editing ? "Apply edit" : "Add body");
             cache.button(window, font, startRect, "Start simulation");
             cache.label(window, font, "Enter: add body  |  Ctrl+Enter: start  |  Esc: back", {40.f, 536.f}, 16);
-            cache.label(window, font, "Start also adds the current draft if it contains any values.", {40.f, 562.f}, 15);
+            cache.label(window, font, "O: circular velocity around body selected in list | L: body list", {40.f, 562.f}, 15);
         }
         window.display();
     }
