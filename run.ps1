@@ -8,7 +8,7 @@ Push-Location $PSScriptRoot
 try {
     $configureArgs = @('--preset', $Preset)
     $buildDirectory = Join-Path $PSScriptRoot "build\$Preset"
-    $executable = Join-Path $buildDirectory 'vectors.exe'
+    $executable = Join-Path $buildDirectory 'gravity_sim.exe'
     $cacheFile = Join-Path $buildDirectory 'CMakeCache.txt'
     $needsConfigure = $true
 
@@ -45,7 +45,7 @@ try {
     }
 
     # Build the app and its dependencies; tests remain available via CMake.
-    cmake --build --preset $Preset --target vectors
+    cmake --build --preset $Preset --target gravity_sim
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     & $executable

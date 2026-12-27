@@ -34,7 +34,7 @@ jobs:
       - name: Configure a fresh Release build
         run: >-
           cmake -S . -B build/ci -G Ninja
-          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DSIM_WARNINGS_AS_ERRORS=ON
           -DSFML_USE_SYSTEM_DEPS=ON -DSIM_BUILD_BENCHMARKS=ON
 
       - name: Build application and tests
@@ -74,7 +74,7 @@ jobs:
         run: >-
           cmake -S . -B build/sanitizers -G Ninja
           -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          -DBUILD_TESTING=ON -DSFML_USE_SYSTEM_DEPS=ON
+          -DBUILD_TESTING=ON -DSIM_WARNINGS_AS_ERRORS=ON -DSFML_USE_SYSTEM_DEPS=ON
           -DSIM_ENABLE_SANITIZERS=ON -DSIM_BUILD_BENCHMARKS=ON
 
       - name: Build application and tests
@@ -115,7 +115,7 @@ jobs:
       - name: Configure a fresh Release build
         run: >-
           cmake -S . -B build/ci-windows -G Ninja
-          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DSIM_BUILD_BENCHMARKS=ON
+          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DSIM_WARNINGS_AS_ERRORS=ON -DSIM_BUILD_BENCHMARKS=ON
 
       - name: Build application and tests
         run: cmake --build build/ci-windows --parallel 2
@@ -137,7 +137,7 @@ jobs:
           if ($archives.Count -ne 1) { throw 'Expected exactly one portable ZIP.' }
           $destination = Join-Path $env:RUNNER_TEMP 'Gravity Sim portable archive'
           Expand-Archive -LiteralPath $archives[0].FullName -DestinationPath $destination
-          $executables = @(Get-ChildItem -LiteralPath $destination -Recurse -Filter vectors.exe)
+          $executables = @(Get-ChildItem -LiteralPath $destination -Recurse -Filter gravity_sim.exe)
           if ($executables.Count -ne 1) { throw 'Expected exactly one packaged executable.' }
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           Set-Location -LiteralPath $env:RUNNER_TEMP

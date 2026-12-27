@@ -7,7 +7,8 @@ class SimulationThroughput {
     bool active = false;
     std::uint64_t interval = 0;
     double lastTime = 0, wallMs = 0, simulatedSeconds = 0;
-public:
+
+  public:
     double daysPerSecond = 0;
     void observe(double frameMs, double elapsed, std::uint64_t conservationInterval, bool running) {
         if (!running || !active || interval != conservationInterval || elapsed < lastTime ||

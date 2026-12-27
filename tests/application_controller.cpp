@@ -8,13 +8,13 @@ using Key = sf::Keyboard::Key;
 using Button = sf::Mouse::Button;
 
 void require(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
 }
 
 PlanetSystem initialSystem() {
     PlanetSystem system;
-    system.setBodies({Planet(-1e11, 0, 0, -100, 1, 1e12),
-        Planet(1e11, 0, 0, 100, 1, 1e12)});
+    system.setBodies({Planet(-1e11, 0, 0, -100, 1, 1e12), Planet(1e11, 0, 0, 100, 1, 1e12)});
     return system;
 }
 
@@ -27,9 +27,11 @@ struct Fixture {
     std::optional<std::size_t> picked = 0;
 
     ControllerEffects event(const sf::Event& event, sf::Vector2f point = {400, 300},
-        bool hud = false, bool shift = false) {
-        return controller.handleEvent(event, point, camera.viewport, hud, shift,
-            [&](sf::Vector2f) { ++picks; return picked; });
+                            bool hud = false, bool shift = false) {
+        return controller.handleEvent(event, point, camera.viewport, hud, shift, [&](sf::Vector2f) {
+            ++picks;
+            return picked;
+        });
     }
 
     ControllerEffects key(Key code, bool control = false) {
@@ -41,7 +43,8 @@ struct Fixture {
 
     sf::Vector2f center(ToolbarAction action) const {
         for (const auto& button : toolbarButtons(camera.viewport))
-            if (button.action == action) return button.bounds.position + button.bounds.size / 2.f;
+            if (button.action == action)
+                return button.bounds.position + button.bounds.size / 2.f;
         throw std::runtime_error("Missing toolbar button");
     }
 
@@ -51,8 +54,9 @@ struct Fixture {
 };
 
 void checkSharedCommands() {
-    const std::array<Key, toolbarActionCount> shortcuts = {{Key::Num1, Key::Num2, Key::Space,
-        Key::N, Key::F2, Key::F5, Key::F9, Key::R, Key::Home, Key::T, Key::H, Key::B}};
+    const std::array<Key, toolbarActionCount> shortcuts = {
+        {Key::Num1, Key::Num2, Key::Space, Key::N, Key::F2, Key::F5, Key::F9, Key::R, Key::Home,
+         Key::T, Key::H, Key::B}};
     for (unsigned i = 0; i < toolbarActionCount; ++i) {
         Fixture keyboard, toolbar;
         for (auto* fixture : {&keyboard, &toolbar}) {
@@ -65,39 +69,51 @@ void checkSharedCommands() {
         const auto fromButton = toolbar.click(static_cast<ToolbarAction>(i));
         const auto& a = keyboard.session;
         const auto& b = toolbar.session;
-        require(fromKey.modal == fromButton.modal && fromKey.resetFrameTime == fromButton.resetFrameTime &&
-            a.isPaused() == b.isPaused() && a.preferences.mouseTool == b.preferences.mouseTool && a.stateRevision() == b.stateRevision() &&
-            a.selectedBody() == b.selectedBody() && a.preferences.previewSettings.enabled == b.preferences.previewSettings.enabled &&
-            a.preferences.previewSettings.days() == b.preferences.previewSettings.days() &&
-            a.preferences.previewSettings.selectedOnly == b.preferences.previewSettings.selectedOnly &&
-            keyboard.camera.x == toolbar.camera.x && keyboard.camera.zoom == toolbar.camera.zoom &&
-            keyboard.camera.dragging == toolbar.camera.dragging && keyboard.physics.busy() == toolbar.physics.busy() &&
-            toolbar.picks == 0, "Keyboard and toolbar did not execute the same command");
+        require(
+            fromKey.modal == fromButton.modal &&
+                fromKey.resetFrameTime == fromButton.resetFrameTime &&
+                a.isPaused() == b.isPaused() &&
+                a.preferences.mouseTool == b.preferences.mouseTool &&
+                a.stateRevision() == b.stateRevision() && a.selectedBody() == b.selectedBody() &&
+                a.preferences.previewSettings.enabled == b.preferences.previewSettings.enabled &&
+                a.preferences.previewSettings.days() == b.preferences.previewSettings.days() &&
+                a.preferences.previewSettings.selectedOnly ==
+                    b.preferences.previewSettings.selectedOnly &&
+                keyboard.camera.x == toolbar.camera.x &&
+                keyboard.camera.zoom == toolbar.camera.zoom &&
+                keyboard.camera.dragging == toolbar.camera.dragging &&
+                keyboard.physics.busy() == toolbar.physics.busy() && toolbar.picks == 0,
+            "Keyboard and toolbar did not execute the same command");
     }
     Fixture fixture;
     fixture.key(Key::Num2);
-    require(fixture.session.preferences.mouseTool == MouseTool::Launch, "Launch command lost its tool change");
+    require(fixture.session.preferences.mouseTool == MouseTool::Launch,
+            "Launch command lost its tool change");
     fixture.key(Key::Space);
     require(fixture.session.isPaused(), "Pause command did not pause");
     fixture.key(Key::T);
-    require(!fixture.session.preferences.previewSettings.enabled, "Preview command did not toggle forecasting");
-    require(fixture.key(Key::F5).modal == Command::Save && fixture.key(Key::F9).modal == Command::Load,
-        "Save/load requested the wrong dialog");
+    require(!fixture.session.preferences.previewSettings.enabled,
+            "Preview command did not toggle forecasting");
+    require(fixture.key(Key::F5).modal == Command::Save &&
+                fixture.key(Key::F9).modal == Command::Load,
+            "Save/load requested the wrong dialog");
     fixture.key(Key::E);
     require(fixture.session.asteroidMass() == 1e13, "Mass shortcut lost its action");
     fixture.key(Key::Z);
     require(fixture.session.asteroidRadius() == 500, "Plain Z did not change launch radius");
     fixture.session.addAsteroid(2e11, 0);
     fixture.key(Key::Z, true);
-    require(fixture.session.getSystem().getBodies().size() == 2 && fixture.session.asteroidRadius() == 500,
-        "Ctrl+Z also executed the plain Z binding");
+    require(fixture.session.getSystem().getBodies().size() == 2 &&
+                fixture.session.asteroidRadius() == 500,
+            "Ctrl+Z also executed the plain Z binding");
     const auto revision = fixture.session.stateRevision();
-    require(!fixture.key(Key::Unknown).resetFrameTime && fixture.session.stateRevision() == revision,
-        "Unbound key changed simulation timing or state");
+    require(!fixture.key(Key::Unknown).resetFrameTime &&
+                fixture.session.stateRevision() == revision,
+            "Unbound key changed simulation timing or state");
     fixture.key(Key::Q);
     fixture.key(Key::X);
     require(fixture.session.asteroidMass() == 1e12 && fixture.session.asteroidRadius() == 1000,
-        "Launch property shortcuts stopped reversing their counterparts");
+            "Launch property shortcuts stopped reversing their counterparts");
     fixture.key(Key::Up);
     require(fixture.session.speed() == 2, "Speed-up shortcut did not change playback speed");
     fixture.key(Key::Down);
@@ -107,67 +123,78 @@ void checkSharedCommands() {
     fixture.key(Key::F3);
     fixture.key(Key::F4);
     require(fixture.session.getSystem().usesFineSteps() && fixture.session.preferences.showHelp &&
-        fixture.session.preferences.showPerformance && fixture.session.preferences.showAccuracy,
-        "Integration or HUD shortcuts lost their actions");
+                fixture.session.preferences.showPerformance &&
+                fixture.session.preferences.showAccuracy,
+            "Integration or HUD shortcuts lost their actions");
     fixture.session.selectBody(0);
     fixture.key(Key::F);
     require(fixture.session.preferences.following, "Follow shortcut did not enable following");
     fixture.key(Key::Escape);
     require(!fixture.session.selectedBody() && !fixture.session.preferences.following,
-        "Escape did not clear selection and following");
+            "Escape did not clear selection and following");
     fixture.session.selectBody(0);
     fixture.session.beginLaunch(0, 0);
     fixture.key(Key::Escape);
     require(!fixture.session.pendingLaunch() && fixture.session.selectedBody() == 0,
-        "Escape cancelled selection while discarding a launch draft");
+            "Escape cancelled selection while discarding a launch draft");
 }
 
 void checkPanelRouting() {
     Fixture fixture;
     fixture.key(Key::Num2);
-    for (const auto point : {fixture.center(ToolbarAction::Step), fixture.center(ToolbarAction::Edit),
-        sf::Vector2f(1, 599), sf::Vector2f(25, 25)}) {
+    for (const auto point :
+         {fixture.center(ToolbarAction::Step), fixture.center(ToolbarAction::Edit),
+          sf::Vector2f(1, 599), sf::Vector2f(25, 25)}) {
         const auto revision = fixture.session.stateRevision();
-        const auto effects = fixture.event(sf::Event::MouseButtonPressed{Button::Left, {}}, point, point.y == 25);
+        const auto effects =
+            fixture.event(sf::Event::MouseButtonPressed{Button::Left, {}}, point, point.y == 25);
         require(!fixture.session.pendingLaunch() && fixture.session.stateRevision() == revision &&
-            !effects.modal && !effects.resetFrameTime && fixture.picks == 0,
-            "Disabled controls, panel padding or HUD clicks reached the scene");
+                    !effects.modal && !effects.resetFrameTime && fixture.picks == 0,
+                "Disabled controls, panel padding or HUD clicks reached the scene");
     }
-    fixture.event(sf::Event::MouseButtonPressed{Button::Right, {}}, fixture.center(ToolbarAction::Launch));
+    fixture.event(sf::Event::MouseButtonPressed{Button::Right, {}},
+                  fixture.center(ToolbarAction::Launch));
     require(!fixture.camera.dragging, "Right click on the toolbar started panning");
     for (bool hud : {false, true}) {
         fixture.event(sf::Event::MouseButtonPressed{Button::Left, {}});
         require(fixture.session.pendingLaunch().has_value(), "Scene click did not begin a launch");
-        const auto effects = fixture.event(sf::Event::MouseButtonReleased{Button::Left, {}},
-            hud ? sf::Vector2f(25, 25) : fixture.center(ToolbarAction::Launch), hud);
-        require(!fixture.session.pendingLaunch() && fixture.session.getSystem().getBodies().size() == 2 &&
-            !fixture.session.canUndo() && effects.resetFrameTime,
-            "Release over a panel committed a launch or failed to reset timing");
+        const auto effects =
+            fixture.event(sf::Event::MouseButtonReleased{Button::Left, {}},
+                          hud ? sf::Vector2f(25, 25) : fixture.center(ToolbarAction::Launch), hud);
+        require(!fixture.session.pendingLaunch() &&
+                    fixture.session.getSystem().getBodies().size() == 2 &&
+                    !fixture.session.canUndo() && effects.resetFrameTime,
+                "Release over a panel committed a launch or failed to reset timing");
     }
     fixture.camera.viewport = {100, 80};
     fixture.key(Key::Num1);
     fixture.key(Key::Space);
-    require(fixture.session.preferences.mouseTool == MouseTool::Select && fixture.session.isPaused(),
-        "Keyboard commands stopped working with a hidden toolbar");
+    require(fixture.session.preferences.mouseTool == MouseTool::Select &&
+                fixture.session.isPaused(),
+            "Keyboard commands stopped working with a hidden toolbar");
 }
 
 void checkSceneRouting() {
     Fixture fixture;
     fixture.key(Key::Num2);
     fixture.event(sf::Event::MouseButtonPressed{Button::Left, {}}, {400, 300}, false, true);
-    require(fixture.session.selectedBody() == 0 && !fixture.session.pendingLaunch() && fixture.picks == 1,
-        "Shift click in launch mode did not select");
+    require(fixture.session.selectedBody() == 0 && !fixture.session.pendingLaunch() &&
+                fixture.picks == 1,
+            "Shift click in launch mode did not select");
     fixture.event(sf::Event::MouseButtonPressed{Button::Left, {}});
     fixture.event(sf::Event::MouseMoved{{420, 290}}, {420, 290});
     require(fixture.session.pendingLaunch() && fixture.session.pendingLaunch()->vx == 6000 &&
-        fixture.session.pendingLaunch()->vy == 3000, "Aiming changed screen-to-velocity mapping");
+                fixture.session.pendingLaunch()->vy == 3000,
+            "Aiming changed screen-to-velocity mapping");
     fixture.event(sf::Event::MouseButtonReleased{Button::Left, {}}, {420, 290});
-    require(!fixture.session.pendingLaunch() && fixture.session.getSystem().getBodies().size() == 3 &&
-        fixture.session.getSystem().getBodies().back().getXVelocity() == 6000,
-        "Scene release did not commit the aimed launch");
+    require(!fixture.session.pendingLaunch() &&
+                fixture.session.getSystem().getBodies().size() == 3 &&
+                fixture.session.getSystem().getBodies().back().getXVelocity() == 6000,
+            "Scene release did not commit the aimed launch");
     fixture.event(sf::Event::MouseButtonPressed{Button::Right, {}}, {400, 300});
     fixture.event(sf::Event::MouseMoved{{410, 300}}, {410, 300});
-    require(fixture.camera.dragging && fixture.camera.x == -10 * SCALE, "Right drag stopped panning");
+    require(fixture.camera.dragging && fixture.camera.x == -10 * SCALE,
+            "Right drag stopped panning");
     fixture.event(sf::Event::MouseButtonReleased{Button::Right, {}});
     require(!fixture.camera.dragging, "Right release left a stuck drag");
     sf::Event::MouseWheelScrolled wheel{};
@@ -175,18 +202,22 @@ void checkSceneRouting() {
     wheel.delta = 1;
     fixture.event(wheel);
     require(fixture.camera.zoom == 1.25, "Mouse wheel stopped zooming");
-    for (const sf::Event event : {sf::Event(sf::Event::FocusLost{}), sf::Event(sf::Event::MouseLeft{})}) {
+    for (const sf::Event event :
+         {sf::Event(sf::Event::FocusLost{}), sf::Event(sf::Event::MouseLeft{})}) {
         fixture.session.beginLaunch(0, 0);
         fixture.camera.dragging = true;
-        require(fixture.event(event).resetFrameTime && !fixture.camera.dragging && !fixture.session.pendingLaunch(),
-            "Focus loss or mouse exit left a drag/launch active");
+        require(fixture.event(event).resetFrameTime && !fixture.camera.dragging &&
+                    !fixture.session.pendingLaunch(),
+                "Focus loss or mouse exit left a drag/launch active");
     }
-    require(!fixture.event(sf::Event::Resized{{0, 0}}).viewChanged, "Zero-sized resize changed the view");
+    require(!fixture.event(sf::Event::Resized{{0, 0}}).viewChanged,
+            "Zero-sized resize changed the view");
     require(fixture.event(sf::Event::Resized{{1024, 768}}).viewChanged &&
-        fixture.camera.viewport == sf::Vector2u(1024, 768), "Resize did not update the view");
+                fixture.camera.viewport == sf::Vector2u(1024, 768),
+            "Resize did not update the view");
     require(fixture.event(sf::Event::Closed{}).closeWindow, "Close event was lost");
     require(eventPixelPosition(sf::Event::MouseMoved{{12, 34}}) == sf::Vector2i(12, 34),
-        "Mouse event lost its pixel coordinates");
+            "Mouse event lost its pixel coordinates");
 }
 
 void checkWorkerAndModalRouting() {
@@ -196,34 +227,39 @@ void checkWorkerAndModalRouting() {
         const auto revision = solver.session.stateRevision();
         const auto effects = solver.key(Key::O);
         require(solver.session.getSystem().usesApproximateGravity() && !solver.physics.busy() &&
-            effects.resetFrameTime && solver.session.stateRevision() > revision,
-            "Solver shortcut failed to cancel obsolete integration or reset timing");
+                    effects.resetFrameTime && solver.session.stateRevision() > revision,
+                "Solver shortcut failed to cancel obsolete integration or reset timing");
         solver.key(Key::O);
-        require(!solver.session.getSystem().usesApproximateGravity(), "Solver shortcut failed to restore exact gravity");
+        require(!solver.session.getSystem().usesApproximateGravity(),
+                "Solver shortcut failed to restore exact gravity");
     }
     Fixture fixture;
     fixture.physics.advance(fixture.session, 20000);
     require(fixture.physics.busy(), "Fixture did not start physics");
     const auto gridRevision = fixture.session.stateRevision();
     const auto gridEffects = fixture.key(Key::G);
-    require(!fixture.session.preferences.showGrid && fixture.session.stateRevision() == gridRevision &&
-        fixture.physics.busy() && !gridEffects.resetFrameTime,
-        "Grid toggle changed physics or cancelled useful work");
+    require(!fixture.session.preferences.showGrid &&
+                fixture.session.stateRevision() == gridRevision && fixture.physics.busy() &&
+                !gridEffects.resetFrameTime,
+            "Grid toggle changed physics or cancelled useful work");
     fixture.key(Key::G);
     require(fixture.session.preferences.showGrid, "Grid shortcut did not restore the grid");
     fixture.key(Key::F1);
     fixture.event(sf::Event::MouseButtonPressed{Button::Left, {}});
     require(fixture.physics.busy() && fixture.session.selectedBody() == 0,
-        "Help or selection cancelled useful physics work");
+            "Help or selection cancelled useful physics work");
     fixture.key(Key::Space);
-    require(!fixture.physics.busy() && fixture.session.isPaused(), "Pause did not cancel in-flight physics");
-    require(fixture.key(Key::N).resetFrameTime && fixture.physics.busy(), "Step did not start physics");
+    require(!fixture.physics.busy() && fixture.session.isPaused(),
+            "Pause did not cancel in-flight physics");
+    require(fixture.key(Key::N).resetFrameTime && fixture.physics.busy(),
+            "Step did not start physics");
     require(!fixture.key(Key::N).resetFrameTime, "Repeated step queued more work");
     require(!fixture.click(ToolbarAction::Step).resetFrameTime && fixture.physics.busy(),
-        "Disabled step button changed pending work");
+            "Disabled step button changed pending work");
     fixture.key(Key::R);
     fixture.physics.advance(fixture.session, 0);
-    require(!fixture.physics.busy() && fixture.session.elapsedTime() == 0, "Reset accepted an obsolete step");
+    require(!fixture.physics.busy() && fixture.session.elapsedTime() == 0,
+            "Reset accepted an obsolete step");
 
     for (const auto key : {Key::F2, Key::F5, Key::F9}) {
         fixture.session.selectBody(0);
@@ -233,21 +269,23 @@ void checkWorkerAndModalRouting() {
         fixture.camera.dragging = true;
         const auto effects = fixture.key(key);
         require(effects.modal && effects.resetFrameTime && !fixture.physics.busy() &&
-            !fixture.session.pendingLaunch() && !fixture.camera.dragging,
-            "Dialog entry failed to cancel interaction or reset timing");
+                    !fixture.session.pendingLaunch() && !fixture.camera.dragging,
+                "Dialog entry failed to cancel interaction or reset timing");
         const auto time = fixture.session.elapsedTime();
         fixture.controller.finishModal({900, 700}, false);
-        require(fixture.camera.viewport == sf::Vector2u(900, 700) && fixture.session.elapsedTime() == time &&
-            !fixture.session.isPaused(), "Cancelled dialog changed playback state or failed to resize");
+        require(fixture.camera.viewport == sf::Vector2u(900, 700) &&
+                    fixture.session.elapsedTime() == time && !fixture.session.isPaused(),
+                "Cancelled dialog changed playback state or failed to resize");
     }
     fixture.session.selectBody(std::nullopt);
     require(!fixture.key(Key::F2).modal && !fixture.session.fileStatus.empty(),
-        "Edit without a selection opened a dialog or omitted its guidance");
+            "Edit without a selection opened a dialog or omitted its guidance");
     fixture.session.restore(initialSystem().getBodies(), 42, 4, 1e12, 1000);
     fixture.camera.x = 9e19;
     fixture.controller.finishModal({800, 600}, true);
-    require(fixture.camera.x == 0 && fixture.session.isPaused() && fixture.session.elapsedTime() == 42,
-        "Load completion failed to fit the camera or preserve the loaded state");
+    require(fixture.camera.x == 0 && fixture.session.isPaused() &&
+                fixture.session.elapsedTime() == 42,
+            "Load completion failed to fit the camera or preserve the loaded state");
 
     // A manual step completes once, despite repeated keyboard/button input.
     fixture.key(Key::N);
@@ -259,7 +297,8 @@ void checkWorkerAndModalRouting() {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     require(!fixture.physics.busy() && fixture.session.elapsedTime() == 42 + PHYSICS_STEP_SECONDS &&
-        fixture.session.isPaused(), "Routed step advanced more than once or resumed playback");
+                fixture.session.isPaused(),
+            "Routed step advanced more than once or resumed playback");
 }
 
 int main() {
@@ -268,7 +307,8 @@ int main() {
         checkPanelRouting();
         checkSceneRouting();
         checkWorkerAndModalRouting();
-        std::cout << "Shared commands, event routing, worker cancellation and dialog effects passed.\n";
+        std::cout
+            << "Shared commands, event routing, worker cancellation and dialog effects passed.\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

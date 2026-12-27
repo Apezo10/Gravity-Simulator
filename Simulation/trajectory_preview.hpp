@@ -3,9 +3,9 @@
 #include "planet_system.hpp"
 #include "simulation_timing.hpp"
 #include <chrono>
-#include <vector>
 #include <optional>
 #include <stdexcept>
+#include <vector>
 
 struct PredictedPoint {
     double x, y;
@@ -19,20 +19,22 @@ class TrajectoryPreview {
     std::optional<std::size_t> trackedBody;
     // Original path indices are stable identities throughout this forecast.
     // A merged body carries all of its progenitors' paths forward.
-    struct OwnerChain { std::size_t first, last; };
+    struct OwnerChain {
+        std::size_t first, last;
+    };
     std::vector<OwnerChain> pathOwners;
     std::vector<std::size_t> nextOwner;
 
     static constexpr int sampleEvery = 12;
 
-public:
+  public:
     static constexpr int days = 90;
     static constexpr int steps = days * 86400 / PHYSICS_STEP_SECONDS;
 
     std::vector<std::vector<PredictedPoint>> paths;
 
     void begin(const PlanetSystem& system, const SimulationCancellation& cancellation = {},
-        int horizonDays = days, std::optional<std::size_t> tracked = std::nullopt) {
+               int horizonDays = days, std::optional<std::size_t> tracked = std::nullopt) {
         cancellation.check();
         if (horizonDays < 1 || horizonDays > days)
             throw std::invalid_argument("Forecast horizon must be between 1 and 90 days.");
@@ -61,13 +63,12 @@ public:
             cancellation.check();
             auto& path = paths[i];
             path.clear();
-            if (!trackedBody || *trackedBody == i) path.reserve(targetSteps / sampleEvery);
+            if (!trackedBody || *trackedBody == i)
+                path.reserve(targetSteps / sampleEvery);
         }
     }
 
-    bool isComplete() const {
-        return complete;
-    }
+    bool isComplete() const { return complete; }
 
     bool accuracyLimitReached() const { return forecast.accuracyLimitReached(); }
     double completionFraction() const {
@@ -76,12 +77,14 @@ public:
     std::size_t sampleCount() const { return completedSteps / sampleEvery; }
 
     bool hasSamples() const {
-        for (const auto& path : paths) if (!path.empty()) return true;
+        for (const auto& path : paths)
+            if (!path.empty())
+                return true;
         return false;
     }
 
     void advance(std::chrono::microseconds budget = std::chrono::milliseconds(2),
-        int maxSteps = steps, const SimulationCancellation& cancellation = {}) {
+                 int maxSteps = steps, const SimulationCancellation& cancellation = {}) {
         const auto deadline = std::chrono::steady_clock::now() + budget;
 
         // Yield between physics steps so input and rendering can continue.
@@ -93,7 +96,8 @@ public:
 
             // Replay merge events in order: each event uses the indices at
             // that point in the update, including multiple chained merges.
-            for (const auto& [survivor, removed] : forecast.update(PHYSICS_STEP_SECONDS, cancellation)) {
+            for (const auto& [survivor, removed] :
+                 forecast.update(PHYSICS_STEP_SECONDS, cancellation)) {
                 auto& owners = pathOwners[survivor];
                 nextOwner[owners.last] = pathOwners[removed].first;
                 owners.last = pathOwners[removed].last;
@@ -111,7 +115,7 @@ public:
 
             for (std::size_t i = 0; i < bodies.size(); ++i) {
                 for (std::size_t owner = pathOwners[i].first; owner != paths.size();
-                    owner = nextOwner[owner]) {
+                     owner = nextOwner[owner]) {
                     if (!trackedBody || owner == *trackedBody)
                         paths[owner].push_back({bodies[i].getX(), bodies[i].getY()});
                 }

@@ -3,7 +3,8 @@
 #include <stdexcept>
 
 void require(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
 }
 int main() {
     try {

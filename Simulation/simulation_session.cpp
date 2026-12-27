@@ -6,38 +6,42 @@ bool SimulationSession::validateLaunch(const AsteroidLaunch& draft) {
         return false;
     }
     const auto field = draft.invalidField();
-    if (!field) return true;
+    if (!field)
+        return true;
     fileStatus = std::string("Launch rejected: ") + InputLimits::error(*field);
-    if (*field < 2) fileStatus += "\nPan closer to the origin and try again.";
-    else if (*field < 4) fileStatus += "\nUse a shorter drag and try again.";
+    if (*field < 2)
+        fileStatus += "\nPan closer to the origin and try again.";
+    else if (*field < 4)
+        fileStatus += "\nUse a shorter drag and try again.";
     return false;
 }
 
 void SimulationSession::rememberUndo() {
-    undoHistory.push_back({system, timing, stepsSinceTrailSample, selected, elapsedSeconds, preferences.following});
-    if (undoHistory.size() > 8) undoHistory.pop_front();
+    undoHistory.push_back(
+        {system, timing, stepsSinceTrailSample, selected, elapsedSeconds, preferences.following});
+    if (undoHistory.size() > 8)
+        undoHistory.pop_front();
 }
 
 void SimulationSession::restartTrails() {
     const auto& bodies = system.getBodies();
     // Fresh buffers release high-water storage after reset/load/undo.
     std::vector<OrbitTrail> fresh(bodies.size());
-    for (std::size_t i = 0; i < bodies.size(); ++i) fresh[i].add(bodies[i]);
+    for (std::size_t i = 0; i < bodies.size(); ++i)
+        fresh[i].add(bodies[i]);
     trails.swap(fresh);
 }
 
 void SimulationSession::applyTrailMerge(std::size_t survivorIndex, std::size_t removedIndex) {
-    trails[survivorIndex] = OrbitTrail{
-    };
+    trails[survivorIndex] = OrbitTrail{};
     trails.erase(trails.begin() + removedIndex);
 }
 
 void SimulationSession::remapSelection(std::optional<std::size_t>& selected,
-        std::size_t survivorIndex, std::size_t removedIndex) {
+                                       std::size_t survivorIndex, std::size_t removedIndex) {
     if (!selected) {
         return;
     }
-
 
     // Follow the survivor, or shift an index affected by the removal.
     if (*selected == removedIndex) {
@@ -50,30 +54,35 @@ void SimulationSession::remapSelection(std::optional<std::size_t>& selected,
 void SimulationSession::remapSelectedBody(std::size_t survivorIndex, std::size_t removedIndex) {
     const auto previous = selected;
     remapSelection(selected, survivorIndex, removedIndex);
-    if (selected != previous) ++selectionRevisionValue;
+    if (selected != previous)
+        ++selectionRevisionValue;
 }
 
 bool SimulationSession::wantsPreview() const {
     return preferences.previewSettings.enabled && (paused || launch) &&
-        (!preferences.previewSettings.selectedOnly || selected || launch);
+           (!preferences.previewSettings.selectedOnly || selected || launch);
 }
 
 void SimulationSession::setPaused(bool enabled) {
-    if (paused == enabled) return;
+    if (paused == enabled)
+        return;
     paused = enabled;
     ++revision;
 }
 
 void SimulationSession::selectBody(std::optional<std::size_t> index) {
-    if (index && *index >= system.getBodies().size()) index.reset();
-    if (selected == index) return;
+    if (index && *index >= system.getBodies().size())
+        index.reset();
+    if (selected == index)
+        return;
     selected = index;
-    if (!selected) preferences.following = false;
+    if (!selected)
+        preferences.following = false;
     ++selectionRevisionValue;
 }
 
 void SimulationSession::restore(const std::vector<Planet>& bodies, double elapsed, int quarters,
-        double mass, double radius, bool accuracyLimited) {
+                                double mass, double radius, bool accuracyLimited) {
     initialBodies = bodies;
     initialAccuracyLimited = accuracyLimited;
     reset();
@@ -95,23 +104,27 @@ void SimulationSession::toggleGravitySolver() {
 
 void SimulationSession::faster() {
     const int next = std::min(16, speedQuarters * 2);
-    if (next == speedQuarters) return;
+    if (next == speedQuarters)
+        return;
     speedQuarters = next;
     ++revision;
 }
 
 void SimulationSession::slower() {
     const int next = std::max(1, speedQuarters / 2);
-    if (next == speedQuarters) return;
+    if (next == speedQuarters)
+        return;
     speedQuarters = next;
     ++revision;
 }
 
 void SimulationSession::setLaunchProperties(double mass, double radius) {
-    if (!std::isfinite(mass) || !std::isfinite(radius) || mass <= 0 || radius <= 0) return;
+    if (!std::isfinite(mass) || !std::isfinite(radius) || mass <= 0 || radius <= 0)
+        return;
     mass = std::clamp(mass, 1.0, 1.0e30);
     radius = std::clamp(radius, 1.0, 1.0e9);
-    if (mass == launchMass && radius == launchRadius) return;
+    if (mass == launchMass && radius == launchRadius)
+        return;
     launchMass = mass;
     launchRadius = radius;
     if (launch) {
@@ -128,8 +141,7 @@ void SimulationSession::reset() {
     system.setBodies(initialBodies, initialAccuracyLimited);
     accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
     ++conservationInterval;
-    timing = SimulationTiming{
-    };
+    timing = SimulationTiming{};
     stepsSinceTrailSample = 0;
     speedQuarters = 4;
     paused = false;
@@ -141,7 +153,8 @@ void SimulationSession::reset() {
 
 void SimulationSession::addAsteroid(double x, double y, double vx, double vy) {
     const AsteroidLaunch draft{x, y, vx, vy, launchRadius, launchMass};
-    if (!validateLaunch(draft)) return;
+    if (!validateLaunch(draft))
+        return;
     rememberUndo();
     ++revision;
     draft.addTo(system);
@@ -155,7 +168,8 @@ void SimulationSession::addAsteroid(double x, double y, double vx, double vy) {
 void SimulationSession::beginLaunch(double x, double y) {
     const AsteroidLaunch draft{x, y, 0, 0, launchRadius, launchMass};
     if (!validateLaunch(draft)) {
-        if (launch) cancelLaunch();
+        if (launch)
+            cancelLaunch();
         return;
     }
     launch = draft;
@@ -164,7 +178,8 @@ void SimulationSession::beginLaunch(double x, double y) {
 }
 
 void SimulationSession::aimLaunch(double dx, double dy) {
-    if (!launch) return;
+    if (!launch)
+        return;
 
     // Screen Y points down; world Y points up. Speed is independent of zoom.
     auto draft = *launch;
@@ -179,13 +194,15 @@ void SimulationSession::aimLaunch(double dx, double dy) {
 }
 
 void SimulationSession::cancelLaunch() {
-    if (!launch) return;
+    if (!launch)
+        return;
     launch.reset();
     ++revision;
 }
 
 void SimulationSession::finishLaunch() {
-    if (!launch) return;
+    if (!launch)
+        return;
     // Recheck at commit as well as before forecasting a draft. Rejection
     // must not consume undo history or change trails/conservation state.
     if (!validateLaunch(*launch)) {
@@ -203,12 +220,14 @@ void SimulationSession::finishLaunch() {
     cancelLaunch();
 }
 
-bool SimulationSession::editSelectedBody(double mass, double radius, double vx, double vy, std::string& error) {
+bool SimulationSession::editSelectedBody(double mass, double radius, double vx, double vy,
+                                         std::string& error) {
     if (!selected || *selected >= system.getBodies().size()) {
         error = "Select a body before editing.";
         return false;
     }
-    for (const auto& field : {std::pair<std::size_t, double>{5, mass}, {4, radius}, {2, vx}, {3, vy}}) {
+    for (const auto& field :
+         {std::pair<std::size_t, double>{5, mass}, {4, radius}, {2, vx}, {3, vy}}) {
         if (!InputLimits::valid(field.first, field.second)) {
             error = InputLimits::error(field.first);
             return false;
@@ -216,10 +235,11 @@ bool SimulationSession::editSelectedBody(double mass, double radius, double vx, 
     }
     error.clear();
     const auto& body = system.getBodies()[*selected];
-    if (mass == body.getMass() && radius == body.getRadius() &&
-        vx == body.getXVelocity() && vy == body.getYVelocity()) return true;
-    Planet replacement(body.getX(), body.getY(), vx, vy, radius, mass,
-        body.getColor(), body.isBlackHole(), body.storedName());
+    if (mass == body.getMass() && radius == body.getRadius() && vx == body.getXVelocity() &&
+        vy == body.getYVelocity())
+        return true;
+    Planet replacement(body.getX(), body.getY(), vx, vy, radius, mass, body.getColor(),
+                       body.isBlackHole(), body.storedName());
     rememberUndo();
     system.replaceBody(*selected, std::move(replacement));
     accuracyBaseline = std::make_shared<const std::vector<Planet>>(system.getBodies());
@@ -237,7 +257,8 @@ bool SimulationSession::undo() {
         fileStatus = "Launch cancelled.";
         return true;
     }
-    if (undoHistory.empty()) return false;
+    if (undoHistory.empty())
+        return false;
     auto previous = std::move(undoHistory.back());
     undoHistory.pop_back();
     const bool fine = system.usesFineSteps();
@@ -260,13 +281,15 @@ bool SimulationSession::undo() {
 }
 
 bool SimulationSession::acceptAdvance(Advance&& completed) {
-    if (!completed.isCurrentFor(*this)) return false;
+    if (!completed.isCurrentFor(*this))
+        return false;
     const bool hasMerges = std::any_of(completed.trailUpdates.begin(), completed.trailUpdates.end(),
-        [](const auto& update) { return update.isMerge; });
+                                       [](const auto& update) { return update.isMerge; });
     std::vector<std::size_t> survivors;
     if (hasMerges) {
         survivors.reserve(trails.size());
-        for (std::size_t i = 0; i < trails.size(); ++i) survivors.push_back(i);
+        for (std::size_t i = 0; i < trails.size(); ++i)
+            survivors.push_back(i);
     }
     for (const auto& update : completed.trailUpdates) {
         if (update.isMerge) {
@@ -286,7 +309,8 @@ bool SimulationSession::acceptAdvance(Advance&& completed) {
     // copying stored samples on the UI thread.
     if (hasMerges) {
         for (std::size_t i = 0; i < survivors.size(); ++i) {
-            if (i != survivors[i]) trails[i] = std::move(trails[survivors[i]]);
+            if (i != survivors[i])
+                trails[i] = std::move(trails[survivors[i]]);
         }
         trails.resize(survivors.size());
     }
@@ -301,15 +325,16 @@ bool SimulationSession::acceptAdvance(Advance&& completed) {
     return true;
 }
 
-void SimulationSession::advance(std::int64_t microseconds, const SimulationCancellation& cancellation) {
-
+void SimulationSession::advance(std::int64_t microseconds,
+                                const SimulationCancellation& cancellation) {
 
     // Discard paused wall time to prevent a catch-up jump on resume.
     if (paused || launch) {
         return;
     }
 
-    advancePhysics(*this, microseconds, cancellation,
+    advancePhysics(
+        *this, microseconds, cancellation,
         [this](std::size_t survivor, std::size_t removed) {
             remapSelectedBody(survivor, removed);
             applyTrailMerge(survivor, removed);

@@ -7,6 +7,31 @@ On Windows, run `./run.ps1` to build and launch the Release version. The CMake
 presets use MinGW at `C:/msys64/ucrt64/bin/g++.exe` and the bundled Ninja.
 CMake downloads SFML and nlohmann/json on the first configure.
 
+The executable is named `gravity_sim` (`gravity_sim.exe` on Windows).
+For a toolchain-independent build, use the portable presets:
+
+```sh
+cmake --preset portable-release
+cmake --build --preset portable-release
+ctest --preset portable-release
+```
+
+These presets use the compiler and default CMake generator from your environment;
+choose a generator with `-G Ninja` or `-G "Visual Studio 17 2022"` if needed.
+Use `portable-debug` for Debug. On Linux, install the graphics dependencies listed
+in `.github/workflows/ci.yml` and configure with `-DSFML_USE_SYSTEM_DEPS=ON`;
+graphics tests on a headless machine require `xvfb-run -a ctest --preset portable-release`.
+The existing `local` and `release` presets retain the convenient Windows MinGW
+paths; machine-specific overrides belong in `CMakeUserPresets.json`.
+
+Project targets enable GCC/Clang `-Wall -Wextra -Wpedantic` or MSVC `/W4`.
+All targets explicitly select C++17 rather than relying on compiler defaults.
+Use `-DSIM_WARNINGS_AS_ERRORS=ON` to enforce a clean build, as CI does. Fetched
+dependencies do not inherit project warning flags. `.clang-format` defines the
+C++ style (`clang-format -i path/to/file.cpp`); `.editorconfig` defines whitespace
+and indentation for supported editors. VS Code reads the formatting style from
+the repository configuration.
+
 The build places `assets/tuffy.ttf` beside the executable. Assets are resolved
 relative to the executable, so launching from a different working directory works.
 Saves use a stable user-data directory as described below.
@@ -22,8 +47,8 @@ The install folder and ZIP contain the executable, font, asset credits, README,
 and (for MinGW builds) compiler/thread runtime DLLs. Move or extract the whole
 folder together; recipients do not need the source checkout or MSYS2. Packages
 target the OS and architecture used to build them; Linux/macOS still require
-their system graphics libraries. Run `vectors.exe --check-assets` (or
-`./vectors --check-assets` on Linux/macOS) to verify asset loading without opening a window.
+their system graphics libraries. Run `gravity_sim.exe --check-assets` (or
+`./gravity_sim --check-assets` on Linux/macOS) to verify asset loading without opening a window.
 The `portable_package` CTest check installs and relocates the app, tests it from
 another working directory, and verifies that missing assets report a failure.
 
@@ -224,7 +249,7 @@ starting bodies. Save the edited experiment to make it a reusable starting point
 The default data directory is `%LOCALAPPDATA%/GravitySim` on Windows,
 `~/Library/Application Support/GravitySim` on macOS, and
 `$XDG_DATA_HOME/GravitySim` (or `~/.local/share/GravitySim`) on Linux. The menu
-shows the save folder; `vectors --save-directory` prints its full path without
+shows the save folder; `gravity_sim --save-directory` prints its full path without
 opening a window. Launching from a shortcut or another directory uses the same saves.
 For portable use, pass `--portable` or create an empty `portable.txt` beside the
 executable: saves then live beside that executable. The folder must be writable.

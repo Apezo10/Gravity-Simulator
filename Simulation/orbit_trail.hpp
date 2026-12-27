@@ -5,9 +5,7 @@
 #include <utility>
 #include <vector>
 struct WorldPoint {
-    double x{
-    }, y{
-    };
+    double x{}, y{};
 };
 struct OrbitTrail {
     static constexpr std::size_t capacity = 1024;
@@ -31,16 +29,15 @@ struct OrbitTrail {
         return *this;
     }
 
-    void add(const Planet& body) {
-        addPoint({body.getX(), body.getY()});
-    }
+    void add(const Planet& body) { addPoint({body.getX(), body.getY()}); }
     void addPoint(WorldPoint point) {
         if (count < capacity) {
             if (points.size() == points.capacity())
                 points.reserve(std::min(capacity, std::max<std::size_t>(1, points.capacity() * 2)));
             points.push_back(point);
             ++count;
-        } else points[next] = point;
+        } else
+            points[next] = point;
         next = (next + 1) % capacity;
     }
 };

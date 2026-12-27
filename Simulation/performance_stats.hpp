@@ -11,7 +11,8 @@ struct PerformanceSample {
 class PerformanceStats {
     PerformanceSample total;
     std::size_t frames = 0;
-public:
+
+  public:
     PerformanceSample average;
     double fps = 0;
     void add(const PerformanceSample& sample) {
@@ -22,21 +23,20 @@ public:
         total.previewMs += sample.previewMs;
         total.renderMs += sample.renderMs;
         ++frames;
-        if (total.frameMs < 500) return;
+        if (total.frameMs < 500)
+            return;
         const double count = static_cast<double>(frames);
-        average = {total.frameMs / count, total.physicsMs / count,
-            total.gridMs / count, total.trailsMs / count, total.previewMs / count,
-            total.renderMs / count};
+        average = {total.frameMs / count,  total.physicsMs / count, total.gridMs / count,
+                   total.trailsMs / count, total.previewMs / count, total.renderMs / count};
         fps = 1000 * count / total.frameMs;
         total = {};
         frames = 0;
     }
 };
 
-template <typename Work>
-double measureMilliseconds(Work work) {
+template <typename Work> double measureMilliseconds(Work work) {
     const auto start = std::chrono::steady_clock::now();
     work();
-    return std::chrono::duration<double, std::milli>(
-        std::chrono::steady_clock::now() - start).count();
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
 }

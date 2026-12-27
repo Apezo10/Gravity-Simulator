@@ -47,7 +47,8 @@ class AsyncTrajectoryPreview {
     void publish(const std::shared_ptr<Request>& request, std::unique_ptr<Result> result) {
         {
             std::lock_guard<std::mutex> lock(mutex);
-            if (current != request || request->cancelled.load()) return;
+            if (current != request || request->cancelled.load())
+                return;
             published.push_back(std::move(result));
         }
     }
@@ -59,7 +60,8 @@ class AsyncTrajectoryPreview {
             {
                 std::unique_lock<std::mutex> lock(mutex);
                 wake.wait(lock, [&] { return stopping || pending; });
-                if (stopping) return;
+                if (stopping)
+                    return;
                 request = std::move(pending);
             }
             try {
@@ -71,11 +73,14 @@ class AsyncTrajectoryPreview {
                 double previousProgress = -1;
                 while (!preview.isComplete()) {
                     cancellation.check();
-                    preview.advance(std::chrono::milliseconds(8), TrajectoryPreview::steps, cancellation);
+                    preview.advance(std::chrono::milliseconds(8), TrajectoryPreview::steps,
+                                    cancellation);
                     const auto nextSamples = preview.sampleCount();
                     const bool limited = preview.accuracyLimitReached();
                     const double nextProgress = preview.completionFraction();
-                    if (nextProgress == previousProgress && limited == warned && !preview.isComplete()) continue;
+                    if (nextProgress == previousProgress && limited == warned &&
+                        !preview.isComplete())
+                        continue;
                     previousProgress = nextProgress;
                     warned = limited;
                     auto result = std::make_unique<Result>();
@@ -84,7 +89,8 @@ class AsyncTrajectoryPreview {
                         cancellation.check();
                         const auto& path = preview.paths[i];
                         const auto first = std::min(samples, path.size());
-                        if (first < path.size()) result->paths.push_back({i, {path.begin() + first, path.end()}});
+                        if (first < path.size())
+                            result->paths.push_back({i, {path.begin() + first, path.end()}});
                     }
                     result->complete = preview.isComplete();
                     result->accuracyLimited = limited;
@@ -104,7 +110,7 @@ class AsyncTrajectoryPreview {
         }
     }
 
-public:
+  public:
     std::vector<std::vector<PredictedPoint>> paths;
 
     AsyncTrajectoryPreview() : worker([this] { run(); }) {}
@@ -125,7 +131,8 @@ public:
         std::vector<std::unique_ptr<Result>> oldResults;
         {
             std::lock_guard<std::mutex> lock(mutex);
-            if (current) current->cancelled.store(true);
+            if (current)
+                current->cancelled.store(true);
             current.reset();
             discarded.swap(pending);
             oldResults.swap(published);
@@ -138,12 +145,14 @@ public:
     }
 
     void begin(const PlanetSystem& system, int horizonDays = TrajectoryPreview::days,
-        std::optional<std::size_t> trackedBody = std::nullopt) {
+               std::optional<std::size_t> trackedBody = std::nullopt) {
         cancel();
         paths.resize(system.getBodies().size());
         complete = paths.empty();
-        if (complete) progress = 1;
-        if (complete) return;
+        if (complete)
+            progress = 1;
+        if (complete)
+            return;
         auto request = std::make_shared<Request>(system, horizonDays, trackedBody);
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -159,10 +168,12 @@ public:
         std::vector<std::unique_ptr<Result>> results;
         {
             std::unique_lock<std::mutex> lock(mutex, std::try_to_lock);
-            if (!lock.owns_lock()) return false;
+            if (!lock.owns_lock())
+                return false;
             results.swap(published);
         }
-        if (results.empty()) return false;
+        if (results.empty())
+            return false;
         bool geometryChanged = false;
         // Append outside the shared lock. Already-visible samples stay in place
         // and are never copied back through the worker mailbox.
@@ -185,7 +196,9 @@ public:
     bool accuracyLimitReached() const { return accuracyLimited; }
     const std::string& error() const { return failure; }
     bool hasSamples() const {
-        for (const auto& path : paths) if (!path.empty()) return true;
+        for (const auto& path : paths)
+            if (!path.empty())
+                return true;
         return false;
     }
 };

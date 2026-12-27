@@ -1,6 +1,25 @@
 cmake_minimum_required(VERSION 3.28)
-project(VectorsPractice LANGUAGES CXX)
+project(GravitySim VERSION 1.0.0 LANGUAGES CXX)
+# Compiler defaults change across toolchain releases (including char8_t in C++20).
+# Use the documented language version for every project target and test.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Threads REQUIRED)
+
+option(SIM_WARNINGS_AS_ERRORS "Treat project compiler warnings as errors" OFF)
+add_library(simulation_warnings INTERFACE)
+if(MSVC)
+    target_compile_options(simulation_warnings INTERFACE /W4 /permissive-)
+    if(SIM_WARNINGS_AS_ERRORS)
+        target_compile_options(simulation_warnings INTERFACE /WX)
+    endif()
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+    target_compile_options(simulation_warnings INTERFACE -Wall -Wextra -Wpedantic)
+    if(SIM_WARNINGS_AS_ERRORS)
+        target_compile_options(simulation_warnings INTERFACE -Werror)
+    endif()
+endif()
 
 option(SIM_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 if(SIM_ENABLE_SANITIZERS)
@@ -35,6 +54,7 @@ FetchContent_Declare(nlohmann_json
 FetchContent_MakeAvailable(nlohmann_json)
 
 add_library(simulation STATIC Simulation/planet_system.cpp Simulation/simulation_session.cpp)
+target_link_libraries(simulation PUBLIC simulation_warnings)
 if(SIM_ENABLE_SANITIZERS)
     # Propagate instrumentation to the application and every test, while leaving
     # fetched third-party libraries on their normal build settings.
@@ -64,22 +84,22 @@ endif()
 add_library(rendering STATIC Rendering/renderer.cpp Rendering/setup_menu.cpp Rendering/save_menu.cpp Rendering/body_editor.cpp)
 target_include_directories(rendering PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Rendering")
 target_link_libraries(rendering PUBLIC simulation_setup simulation_save SFML::Graphics Threads::Threads)
-add_executable(vectors main.cpp)
-target_link_libraries(vectors PRIVATE rendering)
+add_executable(gravity_sim main.cpp)
+target_link_libraries(gravity_sim PRIVATE rendering)
 set(SIM_FONT "${CMAKE_CURRENT_SOURCE_DIR}/Rendering/tuffy.ttf")
 # A separate dependency keeps assets current even when only the font changes.
 add_custom_target(runtime_assets ALL
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:vectors>/assets"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SIM_FONT}" "$<TARGET_FILE_DIR:vectors>/assets/tuffy.ttf"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:gravity_sim>/assets"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SIM_FONT}" "$<TARGET_FILE_DIR:gravity_sim>/assets/tuffy.ttf"
     VERBATIM)
-add_dependencies(vectors runtime_assets)
+add_dependencies(gravity_sim runtime_assets)
 if(SIM_BUILD_BENCHMARKS)
     # Building only the benchmark target must also stage MinGW runtime DLLs.
     add_dependencies(physics_scaling_benchmark runtime_assets)
     add_dependencies(grid_scaling_benchmark runtime_assets)
 endif()
 
-install(TARGETS vectors RUNTIME DESTINATION . COMPONENT Runtime)
+install(TARGETS gravity_sim RUNTIME DESTINATION . COMPONENT Runtime)
 install(FILES "${SIM_FONT}" Rendering/asset_licenses.md DESTINATION assets COMPONENT Runtime)
 install(FILES README.md DESTINATION . COMPONENT Runtime)
 
@@ -90,7 +110,7 @@ if(MINGW)
     foreach(runtime IN ITEMS libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll)
         find_file(SIM_RUNTIME_FILE NAMES "${runtime}" PATHS "${SIM_COMPILER_DIRECTORY}" NO_DEFAULT_PATH REQUIRED)
         add_custom_command(TARGET runtime_assets POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SIM_RUNTIME_FILE}" "$<TARGET_FILE_DIR:vectors>"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SIM_RUNTIME_FILE}" "$<TARGET_FILE_DIR:gravity_sim>"
             VERBATIM)
         install(FILES "${SIM_RUNTIME_FILE}" DESTINATION . COMPONENT Runtime)
         unset(SIM_RUNTIME_FILE CACHE)
@@ -98,7 +118,7 @@ if(MINGW)
 endif()
 
 set(CPACK_PACKAGE_NAME "GravitySim")
-set(CPACK_PACKAGE_VERSION "1.0.0")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_GENERATOR "ZIP")
 set(CPACK_COMPONENTS_ALL Runtime)
 set(CPACK_ARCHIVE_COMPONENT_INSTALL ON)
@@ -153,7 +173,7 @@ if(BUILD_TESTING)
         COMMAND ${CMAKE_COMMAND}
             "-DBUILD_DIRECTORY=${CMAKE_BINARY_DIR}"
             "-DCONFIGURATION=$<CONFIG>"
-            "-DEXECUTABLE_NAME=$<TARGET_FILE_NAME:vectors>"
+            "-DEXECUTABLE_NAME=$<TARGET_FILE_NAME:gravity_sim>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable_package.cmake")
     set_tests_properties(portable_package PROPERTIES TIMEOUT 30)
     add_executable(preview_geometry_tests tests/preview_geometry.cpp)

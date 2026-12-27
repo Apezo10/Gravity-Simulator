@@ -14,7 +14,8 @@ struct BodyEdit {
     std::string error;
 
     explicit BodyEdit(const Planet& body) {
-        const double values[] = {body.getMass(), body.getRadius(), body.getXVelocity(), body.getYVelocity()};
+        const double values[] = {body.getMass(), body.getRadius(), body.getXVelocity(),
+                                 body.getYVelocity()};
         for (std::size_t i = 0; i < fields.size(); ++i) {
             std::ostringstream text;
             text << std::setprecision(std::numeric_limits<double>::max_digits10) << values[i];
@@ -22,10 +23,14 @@ struct BodyEdit {
         }
     }
 
-    void select(std::size_t field) { activeField = field % fields.size(); replaceField = true; }
+    void select(std::size_t field) {
+        activeField = field % fields.size();
+        replaceField = true;
+    }
 
     void type(char32_t character) {
-        if (editAsciiText(fields[activeField], replaceField, character, 48)) error.clear();
+        if (editAsciiText(fields[activeField], replaceField, character, 48))
+            error.clear();
     }
 
     bool apply(SimulationSession& session) {

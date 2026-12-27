@@ -9,21 +9,22 @@
 // Capture bodies and their conservation baseline together. Only the worker
 // performs the quadratic pair scan; rendering polls a small completed result.
 class AsyncAccuracy {
-public:
+  public:
     struct Result {
         AccuracyStats accuracy, baseline;
         double collisionLoss = 0, elapsedSeconds = 0;
         std::uint64_t revision = 0;
     };
 
-private:
+  private:
     struct Request {
         std::vector<Planet> bodies;
         std::shared_ptr<const std::vector<Planet>> baselineBodies;
         Result result;
         std::atomic<bool> cancelled{false};
         explicit Request(const SimulationSession& session)
-            : bodies(session.getSystem().getBodies()), baselineBodies(session.getAccuracyBaselineBodies()) {
+            : bodies(session.getSystem().getBodies()),
+              baselineBodies(session.getAccuracyBaselineBodies()) {
             result.collisionLoss = session.getSystem().getCollisionKineticLoss();
             result.elapsedSeconds = session.elapsedTime();
             result.revision = session.stateRevision();
@@ -46,7 +47,8 @@ private:
             {
                 std::unique_lock<std::mutex> lock(mutex);
                 wake.wait(lock, [&] { return stopping || pending; });
-                if (stopping) return;
+                if (stopping)
+                    return;
                 request = std::move(pending);
             }
             try {
@@ -71,7 +73,7 @@ private:
         }
     }
 
-public:
+  public:
     AsyncAccuracy() : worker([this] { run(); }) {}
     ~AsyncAccuracy() {
         cancel();
@@ -89,7 +91,8 @@ public:
         std::shared_ptr<Request> oldCurrent, oldPending;
         {
             std::lock_guard<std::mutex> lock(mutex);
-            if (current) current->cancelled.store(true);
+            if (current)
+                current->cancelled.store(true);
             oldCurrent.swap(current);
             oldPending.swap(pending);
             published.reset();
@@ -103,22 +106,25 @@ public:
             cancel();
             interval = session.accuracyInterval();
         }
-        if (!session.preferences.showAccuracy) return;
+        if (!session.preferences.showAccuracy)
+            return;
         std::shared_ptr<Request> finished;
         {
             std::unique_lock<std::mutex> lock(mutex, std::try_to_lock);
-            if (!lock.owns_lock()) return;
+            if (!lock.owns_lock())
+                return;
             if (published) {
                 displayed = published;
                 published.reset();
                 finished.swap(current);
             }
             // Let expensive scans finish instead of restarting them every frame.
-            if (current) return;
+            if (current)
+                return;
         }
         const auto now = std::chrono::steady_clock::now();
-        if (now < nextRefresh ||
-            (displayed && displayed->revision == session.stateRevision())) return;
+        if (now < nextRefresh || (displayed && displayed->revision == session.stateRevision()))
+            return;
         auto request = std::make_shared<Request>(session);
         {
             std::lock_guard<std::mutex> lock(mutex);
