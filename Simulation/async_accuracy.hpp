@@ -99,11 +99,11 @@ public:
     }
 
     void update(const SimulationSession& session) {
-        if (!session.showAccuracy || interval != session.accuracyInterval()) {
+        if (!session.preferences.showAccuracy || interval != session.accuracyInterval()) {
             cancel();
             interval = session.accuracyInterval();
         }
-        if (!session.showAccuracy) return;
+        if (!session.preferences.showAccuracy) return;
         std::shared_ptr<Request> finished;
         {
             std::unique_lock<std::mutex> lock(mutex, std::try_to_lock);

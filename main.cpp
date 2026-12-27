@@ -12,7 +12,7 @@ using namespace std;
 
 namespace {
     void followSelectedBody(const SimulationSession& session, Camera& camera) {
-        if (session.following && session.selectedBody()) {
+        if (session.preferences.following && session.selectedBody()) {
             const auto& body = session.getSystem().getBodies()[*session.selectedBody()];
             camera.x = body.getX();
             camera.y = body.getY();

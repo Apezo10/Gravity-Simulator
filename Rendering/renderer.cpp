@@ -46,8 +46,8 @@ namespace {
             snprintf(row, sizeof(row), "Achieved: %.3f days/s | Physics: %s\n", achievedDaysPerSecond,
                 physicsBusy ? "working" : (session.isPaused() || session.pendingLaunch() ? "held" : "idle"));
             contents += row;
-            contents += session.mouseTool == MouseTool::Select ? "Tool: Select (1) | Launch (2)" : "Tool: Launch (2) | Select (1)";
-            contents += session.showGrid ? " | Grid: On (G)\n" : " | Grid: Off (G)\n";
+            contents += session.preferences.mouseTool == MouseTool::Select ? "Tool: Select (1) | Launch (2)" : "Tool: Launch (2) | Select (1)";
+            contents += session.preferences.showGrid ? " | Grid: On (G)\n" : " | Grid: Off (G)\n";
             contents += session.getSystem().usesApproximateGravity()
                 ? "Gravity: Barnes-Hut (O, approximate) | F4: check drift\n"
                 : "Gravity: Exact (O)\n";
@@ -58,9 +58,9 @@ namespace {
                     : "Press P for fine steps; restart/load known-good initial conditions.\n";
             }
             if (previewLimited) contents += "WARNING: Forecast accuracy limit reached.\n";
-            contents += session.showHelp ? "F1: hide help | Space: pause | N: step (paused)\n"
+            contents += session.preferences.showHelp ? "F1: hide help | Space: pause | N: step (paused)\n"
                 : "F1: show help | Space: pause | N: step (paused)\n";
-            if (session.showHelp) {
+            if (session.preferences.showHelp) {
                 contents += session.getSystem().usesFineSteps()
                     ? "P: integration = Fine (up to 16384 substeps)\n"
                     : "P: integration = Standard (up to 4096 substeps)\n";
@@ -83,9 +83,9 @@ namespace {
             if (!previewError.empty()) contents += "Forecast failed: " + previewError + "\n";
 
             accuracyWorker.update(session);
-            if (session.showAccuracy && !accuracyWorker.result())
+            if (session.preferences.showAccuracy && !accuracyWorker.result())
                 contents += "Accuracy: calculating...\n";
-            if (session.showAccuracy && accuracyWorker.result()) {
+            if (session.preferences.showAccuracy && accuracyWorker.result()) {
                 const auto& result = *accuracyWorker.result();
                 const auto& accuracy = result.accuracy;
                 const auto& baseline = result.baseline;
@@ -120,7 +120,7 @@ namespace {
                 contents += row;
             }
 
-            if (session.showPerformance) {
+            if (session.preferences.showPerformance) {
                 const auto& p = performance.average;
                 snprintf(row, sizeof(row), "%.1f FPS | Frame: %.2f ms (0.5 s average)\n"
                     "CPU ms: Physics %.3f | Render submission %.3f\n"
@@ -130,15 +130,15 @@ namespace {
             }
 
             if (session.isPaused() || session.pendingLaunch()) {
-                if (!session.previewSettings.enabled) contents += "Forecast: off (T)\n";
+                if (!session.preferences.previewSettings.enabled) contents += "Forecast: off (T)\n";
                 else if (!session.wantsPreview()) contents += "Forecast: select a body, or choose Paths: All (B)\n";
                 else {
                     snprintf(row, sizeof(row), "Forecast: %.0f%% (%s)\n", forecastProgress * 100,
                         !previewError.empty() ? "failed" : (forecastComplete ? "complete" : "working"));
                     contents += row;
-                    contents += "Dotted forecast: up to " + std::to_string(session.previewSettings.days()) + " days (H) | ";
+                    contents += "Dotted forecast: up to " + std::to_string(session.preferences.previewSettings.days()) + " days (H) | ";
                     contents += session.pendingLaunch() ? "launch path\n" :
-                        (session.previewSettings.selectedOnly ? "selected body (B)\n" : "all bodies (B)\n");
+                        (session.preferences.previewSettings.selectedOnly ? "selected body (B)\n" : "all bodies (B)\n");
                 }
             }
 
@@ -151,7 +151,7 @@ namespace {
 
             if (session.selectedBody() && *session.selectedBody() < session.getSystem().getBodies().size()) {
                 const auto& body = session.getSystem().getBodies()[*session.selectedBody()];
-                contents += "\n" + body.getName() + (session.following ? " (following)\n" : "\n");
+                contents += "\n" + body.getName() + (session.preferences.following ? " (following)\n" : "\n");
                 snprintf(row, sizeof(row), "Mass: %.3e kg | Speed: %.2f km/s\nPosition: (%.3e, %.3e) m",
                     body.getMass(), hypot(body.getXVelocity(), body.getYVelocity()) / 1000.0,
                     body.getX(), body.getY());
@@ -227,10 +227,10 @@ struct Renderer::Impl {
         // Aiming always records the draft asteroid. Selected-only mode still
         // integrates every body, but stores samples only for the chosen identity.
         const auto trackedBody = launching ? std::optional<std::size_t>(session.getSystem().getBodies().size()) :
-            (session.previewSettings.selectedOnly ? session.selectedBody() : std::nullopt);
+            (session.preferences.previewSettings.selectedOnly ? session.selectedBody() : std::nullopt);
         // Solver changes replace forecasts immediately, even during throttled
         // aiming refreshes, and must not retain a path from the other solver.
-        const bool settingsChanged = previewDays != session.previewSettings.days() || previewTrackedBody != trackedBody ||
+        const bool settingsChanged = previewDays != session.preferences.previewSettings.days() || previewTrackedBody != trackedBody ||
             previewApproximateGravity != session.getSystem().usesApproximateGravity();
         const bool modeChanged = launching != previewWasLaunching;
         // Selection leaves the physics revision unchanged. All-body forecasts
@@ -260,8 +260,8 @@ struct Renderer::Impl {
                 retainedPreviewPaths.clear();
             }
             previewBodies = forecast.getBodies();
-            preview.begin(forecast, session.previewSettings.days(), trackedBody);
-            previewDays = session.previewSettings.days();
+            preview.begin(forecast, session.preferences.previewSettings.days(), trackedBody);
+            previewDays = session.preferences.previewSettings.days();
             previewApproximateGravity = session.getSystem().usesApproximateGravity();
             previewTrackedBody = trackedBody;
             ++previewGeometryRevision;
@@ -354,7 +354,7 @@ struct Renderer::Impl {
         PerformanceSample sample;
         sample.frameMs = frameMs;
         sample.physicsMs = physicsMs;
-        sample.gridMs = measureMilliseconds([&] { drawGrid(window, bodies, camera, session.showGrid); });
+        sample.gridMs = measureMilliseconds([&] { drawGrid(window, bodies, camera, session.preferences.showGrid); });
         sample.trailsMs = measureMilliseconds([&] {
             drawTrails(window, bodies, session.getTrails(), camera, session.stateRevision());
         });

@@ -272,7 +272,7 @@ int main() {
         PlanetSystem system;
         system.setBodies({Planet(0, 0, 0, 0, 1, 1)});
         SimulationSession session(system);
-        require(session.mouseTool == MouseTool::Select && !toolbarEnabled(ToolbarAction::Step, session, false) &&
+        require(session.preferences.mouseTool == MouseTool::Select && !toolbarEnabled(ToolbarAction::Step, session, false) &&
             !toolbarEnabled(ToolbarAction::Edit, session, false), "Unsafe toolbar defaults");
         session.setPaused(true);
         session.selectBody(0);

@@ -27,7 +27,7 @@ void checkLaunchValidation() {
         session.setPaused(paused);
         session.addAsteroid(1e12, 0); // A rejection must preserve an existing undo action.
         session.selectBody(1);
-        session.following = true;
+        session.preferences.following = true;
         const auto baseline = session.getAccuracyBaselineBodies();
         const auto interval = session.accuracyInterval();
         const auto revision = session.stateRevision();
@@ -35,7 +35,7 @@ void checkLaunchValidation() {
             require(session.getSystem().getBodies().size() == 2 && session.getTrails().size() == 2 &&
                 session.getTrails()[0].count == 1 && session.getTrails()[1].count == 1 &&
                 session.elapsedTime() == 0 && session.isPaused() == paused &&
-                session.selectedBody() == 1 && session.following && session.canUndo() &&
+                session.selectedBody() == 1 && session.preferences.following && session.canUndo() &&
                 session.getAccuracyBaselineBodies() == baseline && session.accuracyInterval() == interval,
                 "Rejected launch changed experiment state");
             require(!session.pendingLaunch() && session.fileStatus.find("Launch rejected:") == 0,
@@ -247,14 +247,14 @@ int main() {
         require(session.elapsedTime() == 1800, "Resume lost partial tick or caught up paused time");
         session.addAsteroid(1e12, 1e12);
         session.selectBody(1);
-        session.following = true;
+        session.preferences.following = true;
         session.faster();
         session.setPaused(true);
         session.reset();
         require(session.getSystem().getBodies().size() == 1 && session.getSystem().getBodies()[0].getX() == 0,
             "Reset did not restore initial bodies");
         require(session.getTrails().size() == 1 && session.getTrails()[0].count == 1 &&
-            !session.selectedBody() && !session.following && !session.isPaused() &&
+            !session.selectedBody() && !session.preferences.following && !session.isPaused() &&
             session.speed() == 1 && session.elapsedTime() == 0, "Reset left stale state");
         session.advance(10000);
         require(session.elapsedTime() == 0, "Reset retained fractional time");
@@ -278,9 +278,9 @@ int main() {
                 Planet(1e12, 0, 0, 0, 1, 1)});
         SimulationSession merging(colliding);
         merging.selectBody(1);
-        merging.following = true;
+        merging.preferences.following = true;
         merging.advance(20000);
-        require(merging.selectedBody() == 0 && merging.following && merging.getTrails().size() == 2,
+        require(merging.selectedBody() == 0 && merging.preferences.following && merging.getTrails().size() == 2,
             "Selection did not follow merged body");
         merging.reset();
         merging.selectBody(2);

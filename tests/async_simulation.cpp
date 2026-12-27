@@ -62,11 +62,11 @@ void checkSelectionDuringWork() {
         const auto selected = pick < 0 ? std::nullopt : std::optional<std::size_t>(pick);
         actual.selectBody(selected);
         reference.selectBody(selected);
-        actual.following = reference.following = selected.has_value();
+        actual.preferences.following = reference.preferences.following = selected.has_value();
         reference.advance(250000);
         finish(worker, actual);
         equal(actual, reference);
-        require(actual.following == reference.following && actual.getSystem().getBodies().size() == 2,
+        require(actual.preferences.following == reference.preferences.following && actual.getSystem().getBodies().size() == 2,
             "Selection changes lost playback work or broke follow through staged merges");
     }
 
@@ -182,14 +182,14 @@ int main() {
         AsyncSimulation worker;
         worker.advance(merged, 100000);
         // Non-physics UI state must survive a result based on an earlier snapshot.
-        merged.following = true;
-        merged.showAccuracy = true;
-        merged.showPerformance = true;
+        merged.preferences.following = true;
+        merged.preferences.showAccuracy = true;
+        merged.preferences.showPerformance = true;
         merged.fileStatus = "Saved simulation.json";
         reference.advance(100000);
         finish(worker, merged);
         equal(merged, reference);
-        require(merged.following && merged.showAccuracy && merged.showPerformance &&
+        require(merged.preferences.following && merged.preferences.showAccuracy && merged.preferences.showPerformance &&
             merged.fileStatus == "Saved simulation.json", "Worker overwrote UI preferences");
 
         PlanetSystem simple;

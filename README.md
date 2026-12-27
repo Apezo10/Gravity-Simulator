@@ -260,6 +260,14 @@ velocity. Rejection preserves the scene and undo history.
 
 ## Checks
 
+The `simulation` library exposes only `Simulation/` headers. Graphics-independent
+trails, forecast/accuracy workers, and throughput measurements live there and can
+be used without SFML. `rendering` owns the SFML menus, controller and renderer and
+exports `Rendering/` only to its consumers. `SimulationSession` keeps UI choices
+in `SessionPreferences preferences`; worker requests copy integration state only.
+Session mutations are implemented in `simulation_session.cpp`, with shared
+integration templates and small read-only accessors kept in the header.
+
 Keyboard shortcuts and toolbar actions dispatch shared application commands through
 `ApplicationController`. It handles scene input, panel hit testing, and physics
 cancellation, returning window, dialog, and timing effects to the main loop.

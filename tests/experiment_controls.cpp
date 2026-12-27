@@ -26,7 +26,7 @@ void checkEditor() {
     const auto initial = simpleSystem();
     SimulationSession session(initial);
     session.selectBody(0);
-    session.following = true;
+    session.preferences.following = true;
     session.advance(20000);
     const Planet before = session.getSystem().getBodies()[0];
     const auto time = session.elapsedTime();
@@ -62,7 +62,7 @@ void checkEditor() {
         edited.storedName() == before.storedName() && edited.isBlackHole() &&
         edited.getColor().r == 12 && edited.getColor().g == 34 && edited.getColor().b == 56,
         "Body edit changed position or appearance metadata");
-    require(session.isPaused() && session.elapsedTime() == time && session.following && session.canUndo() &&
+    require(session.isPaused() && session.elapsedTime() == time && session.preferences.following && session.canUndo() &&
         measureAccuracy(*session.getAccuracyBaselineBodies()).energy == measureAccuracy(session.getSystem().getBodies()).energy,
         "Edit lost time, pause state, selection or the matching conservation baseline");
     require(session.undo() && session.isPaused() && session.elapsedTime() == time && session.selectedBody() == 0 &&
@@ -72,8 +72,8 @@ void checkEditor() {
     session.addAsteroid(1e12, 0);
     session.toggleFineSteps();
     session.faster();
-    session.showHelp = true;
-    require(session.undo() && session.getSystem().usesFineSteps() && session.speed() == 2 && session.showHelp,
+    session.preferences.showHelp = true;
+    require(session.undo() && session.getSystem().usesFineSteps() && session.speed() == 2 && session.preferences.showHelp,
         "Undo changed playback or help preferences");
     session.selectBody(99);
     BodyEdit stale(before);
@@ -101,7 +101,7 @@ void checkUndo() {
     const auto initial = simpleSystem();
     SimulationSession session(initial);
     session.selectBody(0);
-    session.following = true;
+    session.preferences.following = true;
     session.advance(40000);
     const auto time = session.elapsedTime();
     const auto x = session.getSystem().getBodies()[0].getX();
@@ -113,7 +113,7 @@ void checkUndo() {
     require(session.undo() && session.getSystem().getBodies().size() == 2 && session.getSystem().getBodies()[1].getMass() == 1e12,
         "Undo edit lost the earlier launch");
     require(session.undo() && session.getSystem().getBodies().size() == 1 && session.elapsedTime() == time &&
-        session.getSystem().getBodies()[0].getX() == x && session.selectedBody() == 0 && session.following,
+        session.getSystem().getBodies()[0].getX() == x && session.selectedBody() == 0 && session.preferences.following,
         "Undo launch did not rewind the complete pre-action state");
     require(!session.undo(), "Empty history changed the scene");
     session.addAsteroid(1e12, 0);

@@ -44,7 +44,7 @@ public:
             case Command::Select:
             case Command::Launch:
                 session.cancelLaunch();
-                session.mouseTool = command == Command::Select ? MouseTool::Select : MouseTool::Launch;
+                session.preferences.mouseTool = command == Command::Select ? MouseTool::Select : MouseTool::Launch;
                 camera.dragging = false;
                 effects.resetFrameTime = true;
                 break;
@@ -72,16 +72,16 @@ public:
                 break;
             case Command::Fit:
                 if (camera.fitBodies(session.getSystem().getBodies())) {
-                    session.following = false;
+                    session.preferences.following = false;
                     session.cancelLaunch();
                     effects.resetFrameTime = true;
                 }
                 break;
-            case Command::Preview: session.previewSettings.enabled = !session.previewSettings.enabled; break;
-            case Command::Horizon: session.previewSettings.cycleHorizon(); break;
-            case Command::Paths: session.previewSettings.selectedOnly = !session.previewSettings.selectedOnly; break;
-            case Command::Help: session.showHelp = !session.showHelp; break;
-            case Command::Grid: session.showGrid = !session.showGrid; break;
+            case Command::Preview: session.preferences.previewSettings.enabled = !session.preferences.previewSettings.enabled; break;
+            case Command::Horizon: session.preferences.previewSettings.cycleHorizon(); break;
+            case Command::Paths: session.preferences.previewSettings.selectedOnly = !session.preferences.previewSettings.selectedOnly; break;
+            case Command::Help: session.preferences.showHelp = !session.preferences.showHelp; break;
+            case Command::Grid: session.preferences.showGrid = !session.preferences.showGrid; break;
             case Command::GravitySolver: session.toggleGravitySolver(); break;
             case Command::DecreaseMass:
                 session.setLaunchProperties(session.asteroidMass() / 10, session.asteroidRadius()); break;
@@ -91,13 +91,13 @@ public:
                 session.setLaunchProperties(session.asteroidMass(), session.asteroidRadius() / 2); break;
             case Command::IncreaseRadius:
                 session.setLaunchProperties(session.asteroidMass(), session.asteroidRadius() * 2); break;
-            case Command::Accuracy: session.showAccuracy = !session.showAccuracy; break;
+            case Command::Accuracy: session.preferences.showAccuracy = !session.preferences.showAccuracy; break;
             case Command::FineSteps: session.toggleFineSteps(); break;
-            case Command::Performance: session.showPerformance = !session.showPerformance; break;
+            case Command::Performance: session.preferences.showPerformance = !session.preferences.showPerformance; break;
             case Command::Faster: session.faster(); break;
             case Command::Slower: session.slower(); break;
             case Command::Follow:
-                if (session.selectedBody()) session.following = !session.following;
+                if (session.selectedBody()) session.preferences.following = !session.preferences.following;
                 break;
             case Command::Escape:
                 if (session.pendingLaunch()) {
@@ -150,7 +150,7 @@ public:
         }
         if (const auto* button = event.getIf<sf::Event::MouseButtonPressed>()) {
             if (button->button == sf::Mouse::Button::Left) {
-                if (session.mouseTool == MouseTool::Select || shift) session.selectBody(pickBody(point));
+                if (session.preferences.mouseTool == MouseTool::Select || shift) session.selectBody(pickBody(point));
                 else {
                     const auto world = camera.toWorld(point);
                     camera.dragging = false;
@@ -158,7 +158,7 @@ public:
                 }
             }
             if (button->button == sf::Mouse::Button::Right && !session.pendingLaunch()) {
-                session.following = false;
+                session.preferences.following = false;
                 camera.dragging = true;
                 camera.lastMouse = point;
             }

@@ -73,12 +73,12 @@ void checkOwnershipAndNoOps() {
     session.setLaunchProperties(session.asteroidMass(), session.asteroidRadius());
     session.cancelLaunch(); // Camera/tool changes often cancel an absent draft.
     require(session.stateRevision() == revision, "No-op control invalidated useful work");
-    session.following = true;
-    session.showGrid = false;
-    session.showHelp = session.showPerformance = session.showAccuracy = true;
-    session.previewSettings.enabled = false;
-    session.previewSettings.selectedOnly = true;
-    session.previewSettings.cycleHorizon();
+    session.preferences.following = true;
+    session.preferences.showGrid = false;
+    session.preferences.showHelp = session.preferences.showPerformance = session.preferences.showAccuracy = true;
+    session.preferences.previewSettings.enabled = false;
+    session.preferences.previewSettings.selectedOnly = true;
+    session.preferences.previewSettings.cycleHorizon();
     require(completed.isCurrentFor(session), "Preview preferences discarded useful live physics");
     session.fileStatus = "Keep this message";
 
@@ -89,9 +89,9 @@ void checkOwnershipAndNoOps() {
     require(session.acceptAdvance(std::move(moved)) && session.elapsedTime() == 1800,
         "Current batch failed to commit");
     require(!session.acceptAdvance(std::move(moved)), "Consumed batch was accepted twice");
-    require(session.following && !session.showGrid && session.showHelp && session.showPerformance && session.showAccuracy &&
+    require(session.preferences.following && !session.preferences.showGrid && session.preferences.showHelp && session.preferences.showPerformance && session.preferences.showAccuracy &&
         session.fileStatus == "Keep this message", "Commit overwrote presentation preferences");
-    require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1,
+    require(!session.preferences.previewSettings.enabled && session.preferences.previewSettings.selectedOnly && session.preferences.previewSettings.days() == 1,
         "Physics commit overwrote forecast preferences");
 
     auto empty = session.captureAdvance();
@@ -106,7 +106,7 @@ void checkOwnershipAndNoOps() {
     require(!session.acceptAdvance(std::move(fractional)), "Batch overwrote newer fractional ticks");
 
     session.selectBody(99);
-    require(!session.selectedBody() && !session.following, "Invalid selection left unsafe state");
+    require(!session.selectedBody() && !session.preferences.following, "Invalid selection left unsafe state");
     const auto clearedRevision = session.stateRevision();
     const auto clearedSelection = session.selectionRevision();
     session.selectBody(99);
@@ -131,12 +131,12 @@ void checkSelectionDuringCommits() {
         session.selectBody(std::nullopt);
         session.selectBody(pick < 0 ? std::nullopt : std::optional<std::size_t>(pick));
         const auto expected = session.selectedBody();
-        session.following = expected.has_value();
+        session.preferences.following = expected.has_value();
         const auto latestSelectionRevision = session.selectionRevision();
         require(latestSelectionRevision > selectionRevision && session.stateRevision() == physicsRevision &&
             completed.isCurrentFor(session), "Selection changes invalidated useful physics or failed to update their revision");
         require(session.acceptAdvance(std::move(completed)) && session.elapsedTime() == 10800 &&
-            session.selectedBody() == expected && session.following == expected.has_value() &&
+            session.selectedBody() == expected && session.preferences.following == expected.has_value() &&
             session.selectionRevision() == latestSelectionRevision,
             "Completed physics overwrote a newer selection or follow preference");
     }
@@ -152,13 +152,13 @@ void checkSelectionDuringCommits() {
         const auto selected = pick < 0 ? std::nullopt : std::optional<std::size_t>(pick);
         session.selectBody(selected);
         reference.selectBody(selected);
-        session.following = reference.following = selected.has_value();
+        session.preferences.following = reference.preferences.following = selected.has_value();
         const auto before = session.selectionRevision();
         const auto referenceBefore = reference.selectionRevision();
         reference.advance(100000);
         require(session.acceptAdvance(std::move(completed)), "New selection rejected a completed merge batch");
         require(session.getSystem().getBodies().size() == 2 && session.selectedBody() == reference.selectedBody() &&
-            session.following == reference.following &&
+            session.preferences.following == reference.preferences.following &&
             session.selectionRevision() - before == reference.selectionRevision() - referenceBefore,
             "Merge replay failed to remap the latest selection in physics order");
     }
@@ -166,32 +166,32 @@ void checkSelectionDuringCommits() {
 
 void checkPreviewPreferences() {
     SimulationSession session(initialSystem());
-    require(session.previewSettings.enabled && !session.previewSettings.selectedOnly && session.previewSettings.days() == 90 &&
+    require(session.preferences.previewSettings.enabled && !session.preferences.previewSettings.selectedOnly && session.preferences.previewSettings.days() == 90 &&
         !session.wantsPreview(), "Preview defaults changed or running scenes request forecasts");
     for (int expected : {1, 7, 30, 90}) {
-        session.previewSettings.cycleHorizon();
-        require(session.previewSettings.days() == expected, "Horizon control did not cycle through supported choices");
+        session.preferences.previewSettings.cycleHorizon();
+        require(session.preferences.previewSettings.days() == expected, "Horizon control did not cycle through supported choices");
     }
     session.setPaused(true);
     require(session.wantsPreview(), "Paused all-body mode did not request a forecast");
-    session.previewSettings.selectedOnly = true;
+    session.preferences.previewSettings.selectedOnly = true;
     require(!session.wantsPreview(), "Selected-only mode ran without a selected body");
     session.selectBody(1);
     require(session.wantsPreview(), "Selected-only mode ignored its body");
     session.selectBody(std::nullopt);
     session.beginLaunch(2e12, 0);
     require(session.wantsPreview(), "Aiming did not preview the draft in selected-only mode");
-    session.previewSettings.enabled = false;
+    session.preferences.previewSettings.enabled = false;
     require(!session.wantsPreview(), "Disabling forecasts did not suppress aiming work");
-    session.showGrid = false;
-    session.previewSettings.cycleHorizon();
+    session.preferences.showGrid = false;
+    session.preferences.previewSettings.cycleHorizon();
     session.reset();
-    require(!session.showGrid, "Reset overwrote grid visibility");
-    require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1,
+    require(!session.preferences.showGrid, "Reset overwrote grid visibility");
+    require(!session.preferences.previewSettings.enabled && session.preferences.previewSettings.selectedOnly && session.preferences.previewSettings.days() == 1,
         "Reset overwrote forecast preferences");
     session.restore(initialSystem().getBodies(), 0, 4, 1e12, 1000);
-    require(!session.showGrid, "Loading overwrote grid visibility");
-    require(!session.previewSettings.enabled && session.previewSettings.selectedOnly && session.previewSettings.days() == 1 &&
+    require(!session.preferences.showGrid, "Loading overwrote grid visibility");
+    require(!session.preferences.previewSettings.enabled && session.preferences.previewSettings.selectedOnly && session.preferences.previewSettings.days() == 1 &&
         !session.wantsPreview(), "Loading overwrote forecast preferences or restarted disabled previews");
 }
 

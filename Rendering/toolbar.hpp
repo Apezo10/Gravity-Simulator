@@ -84,12 +84,12 @@ public:
         cache.beginFrame();
         const std::array<std::string, toolbarActionCount> labels = {{"Select (1)", "Launch (2)", session.isPaused() ? "Resume (Space)" : "Pause (Space)",
             stepping ? "Stepping..." : "Step 30 min (N)", "Edit (F2)", "Save (F5)", "Load (F9)", "Reset (R)", "Fit (Home)",
-            session.previewSettings.enabled ? "Preview On (T)" : "Preview Off (T)",
-            std::to_string(session.previewSettings.days()) + " days (H)",
-            session.previewSettings.selectedOnly ? "Paths: One (B)" : "Paths: All (B)"}};
+            session.preferences.previewSettings.enabled ? "Preview On (T)" : "Preview Off (T)",
+            std::to_string(session.preferences.previewSettings.days()) + " days (H)",
+            session.preferences.previewSettings.selectedOnly ? "Paths: One (B)" : "Paths: All (B)"}};
         for (const auto& button : toolbarButtons(window.getSize())) {
-            const bool active = (button.action == ToolbarAction::Select && session.mouseTool == MouseTool::Select) ||
-                (button.action == ToolbarAction::Launch && session.mouseTool == MouseTool::Launch);
+            const bool active = (button.action == ToolbarAction::Select && session.preferences.mouseTool == MouseTool::Select) ||
+                (button.action == ToolbarAction::Launch && session.preferences.mouseTool == MouseTool::Launch);
             cache.button(window, font, button.bounds, "", active);
             cache.label(window, font, labels[static_cast<unsigned>(button.action)], button.bounds.position + sf::Vector2f(9, 10), 14,
                 toolbarEnabled(button.action, session, stepping) ? sf::Color(225, 231, 242) : sf::Color(125, 135, 150));

@@ -66,21 +66,21 @@ void checkSharedCommands() {
         const auto& a = keyboard.session;
         const auto& b = toolbar.session;
         require(fromKey.modal == fromButton.modal && fromKey.resetFrameTime == fromButton.resetFrameTime &&
-            a.isPaused() == b.isPaused() && a.mouseTool == b.mouseTool && a.stateRevision() == b.stateRevision() &&
-            a.selectedBody() == b.selectedBody() && a.previewSettings.enabled == b.previewSettings.enabled &&
-            a.previewSettings.days() == b.previewSettings.days() &&
-            a.previewSettings.selectedOnly == b.previewSettings.selectedOnly &&
+            a.isPaused() == b.isPaused() && a.preferences.mouseTool == b.preferences.mouseTool && a.stateRevision() == b.stateRevision() &&
+            a.selectedBody() == b.selectedBody() && a.preferences.previewSettings.enabled == b.preferences.previewSettings.enabled &&
+            a.preferences.previewSettings.days() == b.preferences.previewSettings.days() &&
+            a.preferences.previewSettings.selectedOnly == b.preferences.previewSettings.selectedOnly &&
             keyboard.camera.x == toolbar.camera.x && keyboard.camera.zoom == toolbar.camera.zoom &&
             keyboard.camera.dragging == toolbar.camera.dragging && keyboard.physics.busy() == toolbar.physics.busy() &&
             toolbar.picks == 0, "Keyboard and toolbar did not execute the same command");
     }
     Fixture fixture;
     fixture.key(Key::Num2);
-    require(fixture.session.mouseTool == MouseTool::Launch, "Launch command lost its tool change");
+    require(fixture.session.preferences.mouseTool == MouseTool::Launch, "Launch command lost its tool change");
     fixture.key(Key::Space);
     require(fixture.session.isPaused(), "Pause command did not pause");
     fixture.key(Key::T);
-    require(!fixture.session.previewSettings.enabled, "Preview command did not toggle forecasting");
+    require(!fixture.session.preferences.previewSettings.enabled, "Preview command did not toggle forecasting");
     require(fixture.key(Key::F5).modal == Command::Save && fixture.key(Key::F9).modal == Command::Load,
         "Save/load requested the wrong dialog");
     fixture.key(Key::E);
@@ -106,14 +106,14 @@ void checkSharedCommands() {
     fixture.key(Key::F1);
     fixture.key(Key::F3);
     fixture.key(Key::F4);
-    require(fixture.session.getSystem().usesFineSteps() && fixture.session.showHelp &&
-        fixture.session.showPerformance && fixture.session.showAccuracy,
+    require(fixture.session.getSystem().usesFineSteps() && fixture.session.preferences.showHelp &&
+        fixture.session.preferences.showPerformance && fixture.session.preferences.showAccuracy,
         "Integration or HUD shortcuts lost their actions");
     fixture.session.selectBody(0);
     fixture.key(Key::F);
-    require(fixture.session.following, "Follow shortcut did not enable following");
+    require(fixture.session.preferences.following, "Follow shortcut did not enable following");
     fixture.key(Key::Escape);
-    require(!fixture.session.selectedBody() && !fixture.session.following,
+    require(!fixture.session.selectedBody() && !fixture.session.preferences.following,
         "Escape did not clear selection and following");
     fixture.session.selectBody(0);
     fixture.session.beginLaunch(0, 0);
@@ -147,7 +147,7 @@ void checkPanelRouting() {
     fixture.camera.viewport = {100, 80};
     fixture.key(Key::Num1);
     fixture.key(Key::Space);
-    require(fixture.session.mouseTool == MouseTool::Select && fixture.session.isPaused(),
+    require(fixture.session.preferences.mouseTool == MouseTool::Select && fixture.session.isPaused(),
         "Keyboard commands stopped working with a hidden toolbar");
 }
 
@@ -206,11 +206,11 @@ void checkWorkerAndModalRouting() {
     require(fixture.physics.busy(), "Fixture did not start physics");
     const auto gridRevision = fixture.session.stateRevision();
     const auto gridEffects = fixture.key(Key::G);
-    require(!fixture.session.showGrid && fixture.session.stateRevision() == gridRevision &&
+    require(!fixture.session.preferences.showGrid && fixture.session.stateRevision() == gridRevision &&
         fixture.physics.busy() && !gridEffects.resetFrameTime,
         "Grid toggle changed physics or cancelled useful work");
     fixture.key(Key::G);
-    require(fixture.session.showGrid, "Grid shortcut did not restore the grid");
+    require(fixture.session.preferences.showGrid, "Grid shortcut did not restore the grid");
     fixture.key(Key::F1);
     fixture.event(sf::Event::MouseButtonPressed{Button::Left, {}});
     require(fixture.physics.busy() && fixture.session.selectedBody() == 0,

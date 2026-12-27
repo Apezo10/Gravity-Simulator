@@ -19,7 +19,7 @@ void finish(AsyncAccuracy& worker, const SimulationSession& session) {
 void checkDeferredBaseline(SimulationSession& session) {
     // Leave the HUD hidden while physics moves away from the interval's start.
     // Enabling it later must measure the saved bodies, not the current scene.
-    session.showAccuracy = false;
+    session.preferences.showAccuracy = false;
     session.setPaused(false);
     const auto frozen = session.getAccuracyBaselineBodies();
     const auto expected = measureAccuracy(*frozen);
@@ -29,7 +29,7 @@ void checkDeferredBaseline(SimulationSession& session) {
         "Physics changed the frozen baseline snapshot");
     require(session.getSystem().getBodies().front().getX() != initialX,
         "Deferred baseline check did not advance the scene");
-    session.showAccuracy = true;
+    session.preferences.showAccuracy = true;
     AsyncAccuracy worker;
     finish(worker, session);
     const auto& actual = worker.result()->baseline;
@@ -57,7 +57,7 @@ int main() {
         system.setBodies({Planet(0, 0, 0, 0, 1, 1e25),
             Planet(1e10, 0, 0, 250, 1, 1e12)});
         SimulationSession session(system);
-        session.showAccuracy = true;
+        session.preferences.showAccuracy = true;
         AsyncAccuracy worker;
         worker.update(session);
         const auto expected = measureAccuracy(system.getBodies());
@@ -106,11 +106,11 @@ int main() {
         session.reset();
         SimulationSessionTestAccess::system(session).setBodies(std::move(many));
         worker.update(session);
-        session.showAccuracy = false;
+        session.preferences.showAccuracy = false;
         worker.update(session);
         require(!worker.result(), "Hidden HUD retained results");
         session.reset();
-        session.showAccuracy = true;
+        session.preferences.showAccuracy = true;
         finish(worker, session);
         require(worker.result()->accuracy.energy == expected.energy,
             "Cancelled large-scene result replaced current sample");
@@ -140,7 +140,7 @@ int main() {
         const auto mergedBaseline = merging.getAccuracyBaselineBodies();
         const auto mergedEnergy = measureAccuracy(*mergedBaseline).energy;
         require(mergedBaseline->size() == 1, "Worker commit lost the frozen merge baseline");
-        merging.showAccuracy = true;
+        merging.preferences.showAccuracy = true;
         worker.cancel();
         finish(worker, merging);
         require(worker.result()->baseline.energy == mergedEnergy,

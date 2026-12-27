@@ -204,11 +204,11 @@ int main() {
         PlanetSystem empty;
         SimulationSession loaded(empty);
         loaded.selectBody(99);
-        loaded.following = true;
+        loaded.preferences.following = true;
         loaded.beginLaunch(3, 4);
         const auto revision = loaded.stateRevision();
         require(loadSimulation(loaded, path, error), "Load failed");
-        require(loaded.isPaused() && !loaded.pendingLaunch() && !loaded.selectedBody() && !loaded.following &&
+        require(loaded.isPaused() && !loaded.pendingLaunch() && !loaded.selectedBody() && !loaded.preferences.following &&
             loaded.stateRevision() > revision, "Load left stale session state");
         require(loaded.elapsedTime() == source.elapsedTime() && loaded.speed() == source.speed() &&
             loaded.asteroidMass() == source.asteroidMass() &&
