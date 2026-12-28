@@ -1,6 +1,7 @@
 #include "simulation_save.hpp"
 #include "input_limits.hpp"
 #include <nlohmann/json.hpp>
+#include <array>
 #include <fstream>
 #include <cmath>
 #include <stdexcept>
@@ -14,6 +15,31 @@
 namespace {
 using nlohmann::json;
 constexpr std::uintmax_t maxFileBytes = 16 * 1024 * 1024;
+constexpr int maxNestingLevels = 64;
+
+json readSnapshot(std::istream& input) {
+    std::string contents;
+    std::array<char, 8192> buffer;
+    while (input) {
+        input.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+        const auto count = static_cast<std::size_t>(input.gcount());
+        // Check bytes actually read as well as the earlier file-size check: a
+        // file can grow or be replaced between inspection and opening it.
+        if (count > maxFileBytes - contents.size())
+            throw std::runtime_error("Save exceeds 16 MiB.");
+        contents.append(buffer.data(), count);
+    }
+    if (input.bad() || !input.eof())
+        throw std::runtime_error("Could not read save file.");
+    return json::parse(contents, [](int depth, json::parse_event_t event, json&) {
+        // Throw rather than returning false, which only discards a value and
+        // would still let the parser descend into arbitrarily nested input.
+        if ((event == json::parse_event_t::object_start ||
+             event == json::parse_event_t::array_start) && depth >= maxNestingLevels)
+            throw std::runtime_error("Save exceeds 64 JSON nesting levels.");
+        return true;
+    });
+}
 
 double number(const json& object, const char* key, bool positive = false) {
     const auto& value = object.at(key);
@@ -129,7 +155,7 @@ bool loadSimulation(SimulationSession& session, const std::filesystem::path& pat
             throw std::runtime_error("Save exceeds 16 MiB.");
         std::ifstream input(path, std::ios::binary);
         if (!input) throw std::runtime_error("Could not open save file.");
-        const auto snapshot = decode(json::parse(input));
+        const auto snapshot = decode(readSnapshot(input));
         session.restore(snapshot.bodies, snapshot.elapsed, snapshot.quarters, snapshot.mass, snapshot.radius,
             snapshot.accuracyLimited);
         error.clear();

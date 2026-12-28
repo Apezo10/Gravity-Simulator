@@ -290,6 +290,43 @@ int main() {
         };
         assertRejected("{broken");
         assertRejected(valid + " trailing data");
+        // Unknown metadata is allowed, but must not bypass parser resource limits.
+        const auto withMetadata = [&](const std::string& metadata) {
+            return std::string("{\"metadata\":") + metadata + "," + valid.substr(1);
+        };
+        for (bool objects : {false, true}) {
+            const auto nested = [&](int levels) {
+                std::string result = "0";
+                for (int i = 0; i < levels; ++i)
+                    result = objects ? "{\"child\":" + result + "}" : "[" + result + "]";
+                return withMetadata(result);
+            };
+            const auto boundary = directory / "bad.json";
+            {
+                std::ofstream output(boundary, std::ios::binary | std::ios::trunc);
+                output << nested(63); // Root plus 63 containers = 64 levels.
+            }
+            require(loadSimulation(loaded, boundary, error) && error.empty(),
+                    "Supported JSON nesting boundary rejected");
+            assertRejected(nested(64));
+            require(error.find("nesting") != std::string::npos,
+                    "Excessive nesting did not report its limit");
+            assertRejected(nested(4096));
+        }
+        {
+            auto contents = valid;
+            contents.resize(16 * 1024 * 1024, ' ');
+            const auto boundary = directory / "bad.json";
+            {
+                std::ofstream output(boundary, std::ios::binary | std::ios::trunc);
+                output << contents;
+            }
+            require(loadSimulation(loaded, boundary, error) && error.empty(),
+                    "Snapshot at the byte limit rejected");
+            assertRejected(contents + ' ');
+            require(error.find("16 MiB") != std::string::npos,
+                    "Oversized file did not report its limit");
+        }
         for (const auto& replacement :
              {std::pair<std::string, std::string>{"\"version\": 2", "\"version\": 99"},
               {"\"mass\": 1e+25", "\"mass\": -1"},

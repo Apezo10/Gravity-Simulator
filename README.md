@@ -278,6 +278,10 @@ velocity within +/-1e8 m/s, radius from 1e-3 to 1e15 m, and mass from 1e-12 to
 a scene that has evolved beyond these limits fails without replacing the previous
 save.
 
+Snapshot loading accepts files up to 16 MiB and at most 64 JSON nesting levels,
+including optional metadata. Files beyond either limit report an error and leave
+the current scene and pending launch intact.
+
 Asteroid launches enforce those same position and velocity limits before preview
 or commit. An invalid launch is cancelled with a HUD message: pan closer to the
 origin for an out-of-range position, or retry with a shorter drag for excessive
