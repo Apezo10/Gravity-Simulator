@@ -34,10 +34,11 @@ struct Fixture {
         });
     }
 
-    ControllerEffects key(Key code, bool control = false) {
+    ControllerEffects key(Key code, bool control = false, bool shift = false) {
         sf::Event::KeyPressed key{};
         key.code = code;
         key.control = control;
+        key.shift = shift;
         return event(key);
     }
 
@@ -137,6 +138,58 @@ void checkSharedCommands() {
     fixture.key(Key::Escape);
     require(!fixture.session.pendingLaunch() && fixture.session.selectedBody() == 0,
             "Escape cancelled selection while discarding a launch draft");
+}
+
+void checkKeyboardSelection() {
+    Fixture fixture;
+    require(!fixture.key(Key::Tab).resetFrameTime && fixture.session.selectedBody() == 0,
+            "Tab without a selection did not select the first body");
+    fixture.key(Key::Tab);
+    require(fixture.session.selectedBody() == 1, "Tab did not select the next body");
+    fixture.key(Key::Tab);
+    require(fixture.session.selectedBody() == 0, "Tab did not wrap to the first body");
+    fixture.key(Key::Tab, false, true);
+    require(fixture.session.selectedBody() == 1, "Shift+Tab did not wrap to the last body");
+    fixture.key(Key::Tab, false, true);
+    require(fixture.session.selectedBody() == 0, "Shift+Tab did not select the previous body");
+    fixture.key(Key::Escape);
+    fixture.key(Key::Tab, false, true);
+    require(fixture.session.selectedBody() == 1,
+            "Shift+Tab without a selection did not start at the last body");
+
+    fixture.key(Key::F);
+    fixture.physics.advance(fixture.session, 20000);
+    const auto revision = fixture.session.stateRevision();
+    const auto selectionRevision = fixture.session.selectionRevision();
+    const auto effects = fixture.key(Key::Tab);
+    require(fixture.session.selectedBody() == 0 && fixture.session.preferences.following &&
+                fixture.physics.busy() && fixture.session.stateRevision() == revision &&
+                fixture.session.selectionRevision() > selectionRevision && !effects.resetFrameTime,
+            "Cycling failed to retain following or invalidated active physics");
+
+    fixture.key(Key::Num2);
+    fixture.session.beginLaunch(0, 0);
+    const auto aimingRevision = fixture.session.stateRevision();
+    fixture.key(Key::Tab);
+    require(fixture.session.selectedBody() == 1 && fixture.session.pendingLaunch() &&
+                fixture.session.stateRevision() == aimingRevision &&
+                fixture.session.preferences.mouseTool == MouseTool::Launch && fixture.picks == 0,
+            "Keyboard selection in launch mode changed or committed the aiming draft");
+
+    for (const std::size_t count : {0u, 1u}) {
+        fixture.session.restore(std::vector<Planet>(count, Planet(0, 0, 0, 0, 1, 1)),
+                                0, 4, 1e12, 1000);
+        for (bool backward : {false, true}) {
+            fixture.key(Key::Tab, false, backward);
+            require(count ? fixture.session.selectedBody() == 0
+                          : !fixture.session.selectedBody(),
+                    "Cycling an empty or single-body scene produced an invalid selection");
+            const auto unchanged = fixture.session.selectionRevision();
+            fixture.key(Key::Tab, false, backward);
+            require(fixture.session.selectionRevision() == unchanged,
+                    "Cycling without a different body invalidated the selection");
+        }
+    }
 }
 
 void checkPanelRouting() {
@@ -304,6 +357,7 @@ void checkWorkerAndModalRouting() {
 int main() {
     try {
         checkSharedCommands();
+        checkKeyboardSelection();
         checkPanelRouting();
         checkSceneRouting();
         checkWorkerAndModalRouting();

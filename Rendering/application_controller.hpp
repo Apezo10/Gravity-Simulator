@@ -132,6 +132,19 @@ class ApplicationController {
             if (session.selectedBody())
                 session.preferences.following = !session.preferences.following;
             break;
+        case Command::NextBody:
+        case Command::PreviousBody: {
+            const auto count = session.getSystem().getBodies().size();
+            if (count == 0)
+                break;
+            const auto selected = session.selectedBody();
+            const bool forward = command == Command::NextBody;
+            auto next = forward ? 0 : count - 1;
+            if (selected)
+                next = forward ? (*selected + 1) % count : (*selected + count - 1) % count;
+            session.selectBody(next);
+            break;
+        }
         case Command::Escape:
             if (session.pendingLaunch()) {
                 session.cancelLaunch();

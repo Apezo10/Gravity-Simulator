@@ -6,7 +6,8 @@
 enum class ApplicationCommand {
     Select, Launch, Pause, Step, Edit, Save, Load, Reset, Fit, Preview, Horizon, Paths,
     Help, DecreaseMass, IncreaseMass, DecreaseRadius, IncreaseRadius,
-    Accuracy, FineSteps, Performance, Faster, Slower, Follow, Escape, Undo, Grid, GravitySolver
+    Accuracy, FineSteps, Performance, Faster, Slower, Follow, Escape, Undo, Grid, GravitySolver,
+    NextBody, PreviousBody
 };
 
 inline std::optional<ApplicationCommand> keyboardCommand(const sf::Event::KeyPressed& key) {
@@ -39,6 +40,7 @@ inline std::optional<ApplicationCommand> keyboardCommand(const sf::Event::KeyPre
         case Key::Up: return Command::Faster;
         case Key::Down: return Command::Slower;
         case Key::F: return Command::Follow;
+        case Key::Tab: return key.shift ? Command::PreviousBody : Command::NextBody;
         case Key::Escape: return Command::Escape;
         default: return std::nullopt;
     }

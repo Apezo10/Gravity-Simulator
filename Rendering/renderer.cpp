@@ -71,7 +71,7 @@ class StatusDisplay {
                             ? "P: integration = Fine (up to 16384 substeps)\n"
                             : "P: integration = Standard (up to 4096 substeps)\n";
             contents += "Up/Down: speed | R: reset | Home: fit all bodies\n"
-                        "Select tool: click a body | F: follow | Esc: deselect\n"
+                        "Select: click or Tab/Shift+Tab | F: follow | Esc: deselect\n"
                         "F2: edit selected body | Ctrl+Z: undo launch/edit\n"
                         "Launch tool: left-drag | Right-drag: pan | Wheel: zoom\n"
                         "F3: performance | F4: accuracy | F5: save | F9: load\n"

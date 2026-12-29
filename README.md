@@ -188,6 +188,12 @@ shows worker activity. Forecasts report completed integration progress from 0 to
   Switching tools cancels an aiming draft. Clicks on the toolbar or status panel
   never launch asteroids; releasing a launch over either panel cancels it.
   Right-drag pans and the mouse wheel zooms in either tool.
+- **Tab / Shift+Tab** selects the next/previous body in scene order, wrapping at
+  either end. With no selection, Tab starts at the first body and Shift+Tab at
+  the last. This works in either mouse tool, including for overlapping or
+  off-screen bodies. Press **F** to follow the selection; cycling while following
+  moves the camera to the new body. Selection changes preserve active physics
+  work and all-body forecasts. Inside dialogs, Tab keeps its field-navigation role.
 - **Preview On/Off (T)** toggles trajectory forecasting. Turning it off cancels
   pending work and clears forecast dots, including while aiming. Launching still
   works with previews off.
