@@ -115,6 +115,10 @@ struct ExperimentSetup : CustomSetup {
             error = "Apply or clear the edit before creating an orbit.";
             return false;
         }
+        if (bodies.size() >= InputLimits::maxBodies) {
+            error = InputLimits::bodyCountError();
+            return false;
+        }
         if (seed && hasDraft()) {
             error = "Add or clear the current draft first.";
             return false;

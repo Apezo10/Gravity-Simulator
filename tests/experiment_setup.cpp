@@ -45,6 +45,10 @@ int main() {
                 "Empty edit silently discarded");
         draft.clearDraft();
         require(draft.finish(system) && system.getBodies().size() == 1, "Setup publication failed");
+        draft.bodies.resize(InputLimits::maxBodies, draft.bodies.front());
+        require(!draft.orbitDraft(true) && !draft.hasDraft() &&
+                    draft.error == InputLimits::bodyCountError(),
+                "Orbit helper created an unusable draft at capacity");
         std::cout << "Unit conversion, circular orbits, edits and removal passed\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
