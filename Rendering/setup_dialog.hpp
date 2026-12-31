@@ -60,8 +60,10 @@ class SetupDialogController {
                     }
                     return std::nullopt;
                 }
-                if (key->code == sf::Keyboard::Key::O)
+                if (key->code == sf::Keyboard::Key::O) {
                     draft.orbitDraft();
+                    replaceField = true;
+                }
                 if (key->code == sf::Keyboard::Key::Escape)
                     custom = false;
                 if (key->code == sf::Keyboard::Key::Tab) {

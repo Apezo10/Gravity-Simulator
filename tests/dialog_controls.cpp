@@ -48,6 +48,10 @@ void checkSetup() {
     SetupDialogController controller(system);
     controller.selected = controller.presets.size();
     require(!controller.handle(key(Key::Enter)) && controller.custom, "Custom setup did not open");
+    type(controller, "12");
+    controller.handle(key(Key::O));
+    type(controller, "3");
+    require(controller.draft.fields[0] == "3", "Orbit retry appended to previous input");
     controller.handle(key(Key::Tab, true));
     require(controller.draft.activeField == 5, "Setup reverse tab failed");
     controller.draft.fields = {"0", "0", "0", "0", "696340 km", "1.989e30 kg"};
