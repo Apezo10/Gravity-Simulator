@@ -53,7 +53,7 @@ bool showSaveMenu(sf::RenderWindow& window, const sf::Font& font, SimulationSess
             window, font,
             "Page " + std::to_string(selected / pageSize + 1) + " / " +
                 std::to_string(std::max(std::size_t(1), (slots.size() + pageSize - 1) / pageSize)) +
-                "  |  Esc: cancel  |  Enter: " + (saving ? "save" : "load"),
+                "  |  PgUp / PgDn  |  Esc: cancel  |  Enter: " + (saving ? "save" : "load"),
             {40, 577}, 14);
     });
 }

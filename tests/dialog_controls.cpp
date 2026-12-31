@@ -137,6 +137,12 @@ void checkSaves(SimulationSession& session, const std::filesystem::path& root) {
     require(load.selected == 6, "Next page did not select first row");
     load.handle(click(), SaveDialogLayout::previousRect.position + sf::Vector2f{5, 5});
     require(load.selected == 0, "Previous page did not return");
+    load.handle(key(Key::PageDown));
+    load.handle(key(Key::PageDown));
+    require(load.selected == 6, "PageDown skipped past the last page");
+    load.handle(key(Key::PageUp));
+    load.handle(key(Key::PageUp));
+    require(load.selected == 0, "PageUp skipped past the first page");
     const auto loaded = load.handle(key(Key::Enter));
     require(loaded && *loaded && session.isPaused(), "Load did not close and pause");
 }

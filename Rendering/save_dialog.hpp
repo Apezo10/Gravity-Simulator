@@ -76,6 +76,11 @@ class SaveDialogController {
                     return result == 2;
             }
             if (!slots.empty()) {
+                const auto start = selected / pageSize * pageSize;
+                if (key->code == sf::Keyboard::Key::PageUp && start >= pageSize)
+                    choose(start - pageSize);
+                if (key->code == sf::Keyboard::Key::PageDown && start + pageSize < slots.size())
+                    choose(start + pageSize);
                 if (key->code == sf::Keyboard::Key::Down)
                     choose((selected + 1) % slots.size());
                 if (key->code == sf::Keyboard::Key::Up)
