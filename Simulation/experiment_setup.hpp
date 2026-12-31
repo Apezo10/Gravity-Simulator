@@ -82,7 +82,7 @@ struct ExperimentSetup : CustomSetup {
     }
 
     bool editSelected() {
-        if (selected >= bodies.size() || hasDraft()) {
+        if (selected >= bodies.size() || editing || hasDraft()) {
             error = "Add/apply the current draft or clear it before editing.";
             return false;
         }
@@ -164,7 +164,7 @@ struct ExperimentSetup : CustomSetup {
             error = InputLimits::bodyCountError();
             return false;
         }
-        if (hasDraft() && !addBody())
+        if ((editing || hasDraft()) && !addBody())
             return false;
         if (bodies.empty()) {
             error = "Add at least one body to start.";

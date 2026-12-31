@@ -39,6 +39,11 @@ int main() {
         draft.removeSelected();
         require(draft.bodies.size() == 1 && draft.selected == 0, "Removal left invalid selection");
         PlanetSystem system;
+        require(draft.editSelected(), "Could not start edit");
+        draft.fields.fill("");
+        require(!draft.editSelected() && !draft.finish(system) && system.getBodies().empty(),
+                "Empty edit silently discarded");
+        draft.clearDraft();
         require(draft.finish(system) && system.getBodies().size() == 1, "Setup publication failed");
         std::cout << "Unit conversion, circular orbits, edits and removal passed\n";
     } catch (const std::exception& error) {
