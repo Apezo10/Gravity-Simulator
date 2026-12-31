@@ -36,7 +36,7 @@ class SaveSlots {
         return root / "saves" / ("slot-" + name + ".json");
     }
 
-    std::vector<SaveSlot> list(std::string& error) const {
+    std::vector<SaveSlot> list(std::string& error, bool includeLegacy = true) const {
         std::vector<SaveSlot> slots;
         try {
             const auto directory = root / "saves";
@@ -52,7 +52,7 @@ class SaveSlots {
             }
             std::sort(slots.begin(), slots.end(),
                       [](const auto& a, const auto& b) { return a.name < b.name; });
-            if (std::filesystem::is_regular_file(root / "simulation.json"))
+            if (includeLegacy && std::filesystem::is_regular_file(root / "simulation.json"))
                 slots.push_back({"Legacy quick-save", root / "simulation.json"});
             error.clear();
         } catch (const std::exception& exception) {

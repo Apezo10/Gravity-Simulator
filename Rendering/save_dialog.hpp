@@ -27,7 +27,7 @@ class SaveDialogController {
     bool replaceName = true, confirming = false;
     SaveDialogController(SimulationSession& source, bool isSaving,
                          const std::filesystem::path& root)
-        : session(source), saving(isSaving), storage(root), slots(storage.list(error)) {}
+        : session(source), saving(isSaving), storage(root), slots(storage.list(error, !isSaving)) {}
     void choose(std::size_t index) {
         selected = index;
         if (saving)

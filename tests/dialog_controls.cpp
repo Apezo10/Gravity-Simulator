@@ -124,7 +124,12 @@ void checkSaves(SimulationSession& session, const std::filesystem::path& root) {
         require(slots.save(session, "Page " + std::to_string(i), false, error) ==
                     SaveSlots::SaveResult::Saved,
                 "Pagination fixture failed");
+    std::filesystem::copy_file(slots.pathFor("Orbit A"), root / "simulation.json");
     SaveDialogController load(session, false, root);
+    SaveDialogController named(session, true, root);
+    require(load.slots.size() == 10 && named.slots.size() == 9 &&
+                load.slots.back().path == root / "simulation.json",
+            "Legacy quick-save should only appear when loading");
     load.handle(click(sf::Mouse::Button::Right),
                 SaveDialogLayout::nextRect.position + sf::Vector2f{5, 5});
     require(load.selected == 0, "Right-click activated pagination");
